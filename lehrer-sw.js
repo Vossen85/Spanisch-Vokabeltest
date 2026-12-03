@@ -13,8 +13,9 @@ self.addEventListener("fetch", event => {
   if(request.method!=="GET")return;
   const url=new URL(request.url);
   // GitHub Pages darf für HTML keine ältere Browser-Cache-Fassung wiederverwenden.
+  // Auch das Lernzeit-Widget muss auf den Schul-iPads bei einem Update frisch geladen werden.
   // Andere Dateien/Endpunkte bleiben im üblichen Netzbetrieb.
-  const appDocument=url.origin===self.location.origin &&
-    (url.pathname.endsWith(".html")||url.pathname.endsWith("/"));
-  event.respondWith(appDocument?fetch(request,{cache:"no-store"}):fetch(request));
+  const alwaysFresh=url.origin===self.location.origin &&
+    (url.pathname.endsWith(".html")||url.pathname.endsWith("/")||url.pathname.endsWith("/student-progress-widget.js"));
+  event.respondWith(alwaysFresh?fetch(request,{cache:"no-store"}):fetch(request));
 });
