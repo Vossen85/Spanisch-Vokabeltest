@@ -12,25 +12,63 @@
     const box=document.createElement("div");box.id="avanza-weekly-widget";box.hidden=true;
     box.innerHTML='<button id="avanza-weekly-toggle" type="button" aria-expanded="false">⏱ Woche: … Min.</button><div id="avanza-weekly-popover" hidden><strong>Deine Lernzeit diese Woche</strong><div id="avanza-weekly-detail">Wird geladen …</div><div id="avanza-weekly-error"></div><a id="avanza-weekly-link" href="lernfortschritt.html">Wochenbericht öffnen</a></div>';
     document.body.appendChild(box);
-    const button=document.getElementById("avanza-weekly-toggle"),popover=document.getElementById("avanza-weekly-popover");
-    let client=null,currentData=null,loading=false;
+    const button=document.getElementById("avanza-weekly-toggle");
+    const popover=document.getElementById("avanza-weekly-popover");
+    const detail=document.getElementById("avanza-weekly-detail");
+    const errorEl=document.getElementById("avanza-weekly-error");
+    const link=document.getElementById("avanza-weekly-link");
+    // Installierte Home-Screen-Apps auf iPads haben einen eigenen Login-Speicher.
+    const installedApp=window.matchMedia?.("(display-mode: standalone)")?.matches===true||navigator.standalone===true;
+    const expectsAccount=installedApp||new URLSearchParams(location.search).get("personalisiert")==="1";
+    let client=null,currentData=null,loading=false,refreshPending=false;
+
+    const showLoginHelp=()=>{
+      currentData=null;
+      if(!expectsAccount){box.hidden=true;return}
+      box.hidden=false;
+      button.textContent="⏱ Lernzeit: anmelden";
+      detail.textContent="In dieser installierten App bist du noch nicht in deinem Schülerkonto angemeldet. Safari und die App können unterschiedliche Anmeldungen haben. Melde dich hier mit demselben persönlichen Zugangscode an. Bereits gespeicherte Lernminuten bleiben erhalten.";
+      errorEl.textContent="";
+      link.textContent="Mit Schülercode anmelden";
+      link.href="konto.html";
+    };
+    const showError=message=>{
+      box.hidden=false;
+      if(!currentData){
+        button.textContent="⏱ Lernzeit prüfen";
+        detail.textContent="Deine Lernzeit konnte nicht abgerufen werden. Prüfe die Internetverbindung und die Anmeldung in Avanza. Deine bereits gespeicherten Minuten werden dadurch nicht gelöscht.";
+        link.textContent="Schülerkonto überprüfen";
+        link.href="konto.html";
+      }
+      errorEl.textContent="Lernzeit aktuell nicht erreichbar. "+(message||"Bitte erneut versuchen.");
+    };
     const render=data=>{
       currentData=data;
       const minutes=Number(data.activeMinutes||0),goal=Number(data.weeklyAssignment?.required_minutes||0);
       button.textContent="⏱ "+minutes+" Min. diese Woche";
-      document.getElementById("avanza-weekly-detail").innerHTML="<strong>"+minutes+" Lernminuten</strong>"+(goal?" · Wochenziel: "+goal+" Min.<br>Noch <b>"+Math.max(0,goal-minutes)+" Min.</b> bis zum Ziel.":". Für diese Woche ist kein Wochenziel eingetragen.")+"<br>Woche ab "+dateLabel(data.weekStart)+".";
+      detail.innerHTML="<strong>"+minutes+" Lernminuten</strong>"+(goal?" · Wochenziel: "+goal+" Min.<br>Noch <b>"+Math.max(0,goal-minutes)+" Min.</b> bis zum Ziel.":". Für diese Woche ist kein Wochenziel eingetragen.")+"<br>Woche ab "+dateLabel(data.weekStart)+".";
+      errorEl.textContent="";
+      link.textContent="Wochenbericht öffnen";
+      link.href="lernfortschritt.html";
+      box.hidden=false;
     };
     const refresh=async()=>{
-      if(!client||loading)return;
+      if(!client)return;
+      if(loading){refreshPending=true;return}
       loading=true;
       try{
-        const {data:sessionData}=await client.auth.getSession();
-        if(!sessionData?.session){box.hidden=true;return}
+        const {data:sessionData,error:sessionError}=await client.auth.getSession();
+        if(sessionError)throw sessionError;
+        if(!sessionData?.session){showLoginHelp();return}
         const {data,error}=await client.functions.invoke("student-progress",{body:{action:"me"}});
         if(error||data?.error)throw new Error(data?.error||error?.message||"Wochenzeit konnte nicht geladen werden.");
-        box.hidden=false;document.getElementById("avanza-weekly-error").textContent="";render(data);
-      }catch(error){if(currentData){document.getElementById("avanza-weekly-error").textContent=error.message} }
-      finally{loading=false}
+        render(data);
+      }catch(error){
+        showError(error?.message||"Verbindung fehlgeschlagen.");
+      }finally{
+        loading=false;
+        if(refreshPending){refreshPending=false;void refresh()}
+      }
     };
     button.addEventListener("click",async()=>{
       const opening=popover.hidden;popover.hidden=!opening;button.setAttribute("aria-expanded",String(opening));
@@ -39,15 +77,26 @@
     document.addEventListener("click",event=>{if(!box.contains(event.target)&&!popover.hidden){popover.hidden=true;button.setAttribute("aria-expanded","false")}});
     const setup=()=>{
       if(!window.supabase?.createClient)return false;
-      client=window.avanzaStudentClient||window.supabase.createClient(URL,KEY,{auth:{storageKey:"avanza-student-auth-token",persistSession:true,autoRefreshToken:true}});
+      try{
+        client=window.avanzaStudentClient||window.supabase.createClient(URL,KEY,{auth:{storageKey:"avanza-student-auth-token",persistSession:true,autoRefreshToken:true}});
+      }catch(error){
+        showError("Die Anmeldung konnte nicht initialisiert werden.");
+        return false;
+      }
       window.avanzaStudentClient=client;
       void refresh();
       client.auth.onAuthStateChange(()=>setTimeout(refresh,0));
       setInterval(()=>{if(document.visibilityState==="visible")void refresh()},30000);
+      document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")void refresh()});
+      window.addEventListener("pageshow",()=>void refresh());
       return true;
     };
     if(!setup()){
-      const script=document.createElement("script");script.src=SCRIPT;script.onload=setup;document.head.appendChild(script);
+      if(expectsAccount)showError("Die Verbindung wird vorbereitet.");
+      const script=document.createElement("script");script.src=SCRIPT;
+      script.onload=()=>{if(!setup())showError("Die Anmeldung kann auf diesem Gerät nicht gestartet werden.")};
+      script.onerror=()=>showError("Die benötigte Bibliothek konnte nicht geladen werden. Prüfe die Internetverbindung.");
+      document.head.appendChild(script);
     }
   };
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",inject,{once:true});else inject();
