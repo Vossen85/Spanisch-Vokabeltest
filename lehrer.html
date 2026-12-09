@@ -1513,8 +1513,8 @@
     courseSelect.innerHTML='<option value="">Kurse werden geladen …</option>';
     await loadDashboard();
     await loadTestCourseOptions();
-    const tests=testsCache.filter(t=>t.test_type==="grammar"||t.test_type==="vocab");
-    testSelect.innerHTML='<option value="">Test auswählen</option>'+tests.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.title||(t.test_type==="grammar"?"Grammatiktest":t.test_type==="combined"?"Gemischter Test":"Vokabeltest"))+' · '+fmtDate(t.test_date)+' · '+t.question_count+' Aufgaben</option>').join("");
+    const tests=testsCache.filter(t=>!t.makeup_of&&(t.test_type==="grammar"||t.test_type==="vocab"));
+    testSelect.innerHTML='<option value="">Test auswählen</option>'+tests.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.title||(t.test_type==="grammar"?"Grammatiktest":t.test_type==="combined"?"Gemischter Test":"Vokabeltest"))+' · '+fmtDate(t.makeup_date||t.test_date)+' · '+t.question_count+' Aufgaben</option>').join("");
     const {data,error}=await supabase.functions.invoke("teacher-courses",{body:{action:"list"}});
     if(error||data?.error){courseSelect.innerHTML='<option value="">Kurse nicht verfügbar</option>';showMsg($("analogCsvMsg"),responseError(error,data,"Die Kurse konnten nicht geladen werden."),"err");updateAnalogImportButton();return}
     analogCourseCache=(data.courses||[]).filter(course=>course.active!==false);
@@ -2441,7 +2441,7 @@
   async function loadDashboard(){
     hideMsg($("testsMsg"));
     const {data:tests,error:testErr}=await supabase.from("tests")
-      .select("id,public_code,title,test_date,question_count,duration_minutes,status,created_at,test_type,course_id,quarter_number")
+      .select("id,public_code,title,test_date,question_count,duration_minutes,status,created_at,test_type,course_id,quarter_number,makeup_of,makeup_date")
       .order("created_at",{ascending:false});
     if(testErr){showMsg($("testsMsg"),"Tests konnten nicht geladen werden.","err");return}
     testsCache=tests||[];
@@ -2529,8 +2529,8 @@
         folder.dataset.testId=t.id;
         folder.innerHTML=
           '<div class="folder-head"><div>'+
-            '<div class="folder-title">'+esc(t.title||(t.test_type==="grammar"?"Grammatiktest":t.test_type==="combined"?"Gemischter Test":"Vokabeltest"))+'</div>'+
-            '<div class="folder-meta">'+esc(testCourseNameCache.get(String(t.course_id))||"Kurs nicht zugeordnet")+(t.quarter_number?' · Quartal '+t.quarter_number:'')+' · '+fmtDate(t.test_date)+' · '+t.question_count+' '+(t.test_type==="grammar"?"Verb-Aufgaben":t.test_type==="combined"?"gemischte Aufgaben":"Vokabeln")+' · '+t.duration_minutes+' Minuten</div>'+
+            '<div class="folder-title">'+esc(t.title||(t.test_type==="grammar"?"Grammatiktest":t.test_type==="combined"?"Gemischter Test":"Vokabeltest"))+(t.makeup_of?" – Nachschreibeversion":"")+'</div>'+
+            '<div class="folder-meta">'+esc(testCourseNameCache.get(String(t.course_id))||"Kurs nicht zugeordnet")+(t.quarter_number?' · Quartal '+t.quarter_number:'')+' · '+fmtDate(t.makeup_date||t.test_date)+' · '+t.question_count+' '+(t.test_type==="grammar"?"Verb-Aufgaben":t.test_type==="combined"?"gemischte Aufgaben":"Vokabeln")+' · '+t.duration_minutes+' Minuten</div>'+
             '<div class="badges">'+
               (units.length?units.map(u=>'<span class="badge">'+esc(u)+'</span>').join(""):'')+
               '<span class="badge">'+st.submitted.length+' Abgaben</span>'+
@@ -3052,7 +3052,7 @@ const html="<!doctype html><html lang='de'><head><meta charset='utf-8'><title>Ko
         '<div style="overflow-x:auto"><table><thead><tr><th>Test</th><th>Datum</th><th>Punkte</th><th>%</th><th>Note</th><th>OP</th></tr></thead><tbody>'+
         rows.sort((a,b)=>new Date(b.submitted_at)-new Date(a.submitted_at)).map(s=>{
           const t=testsCache.find(x=>x.id===s.test_id);
-          return '<tr><td>'+esc(t?.title||"Vokabeltest")+'</td><td>'+fmtDate(t?.test_date)+'</td>'+
+          return '<tr><td>'+esc(t?.title||"Vokabeltest")+(t?.makeup_of?" (nachgeschrieben)":"")+'</td><td>'+fmtDate(t?.makeup_date||t?.test_date)+'</td>'+
           '<td>'+n(s.raw_points)+' / '+n(s.max_points)+'</td><td>'+n(s.percent).toFixed(1)+' %</td>'+
           '<td>'+esc(s.grade_text||"—")+'</td><td><strong>'+n(s.upper_school_points)+'</strong></td></tr>';
         }).join("")+
@@ -3395,7 +3395,7 @@ const html="<!doctype html><html lang='de'><head><meta charset='utf-8'><title>Ko
     setTimeout(()=>$("copyNewLinkBtn").textContent="Link kopieren",1300);
   });
 
-  import("./quarter-reports.js?v=20261209-1").then(({installQuarterReports})=>installQuarterReports({supabase,esc,fmtDate,weekMonday,localMonday,edgeErrorMessage})).catch(error=>console.error("Quartalsauswertungen konnten nicht geladen werden",error));
+  import("./quarter-reports.js?v=20261209-2").then(({installQuarterReports})=>installQuarterReports({supabase,esc,fmtDate,weekMonday,localMonday,edgeErrorMessage})).catch(error=>console.error("Quartalsauswertungen konnten nicht geladen werden",error));
   supabase.auth.onAuthStateChange(()=>setTimeout(refreshUI,0));
   refreshUI();
 </script>
