@@ -16,6 +16,6 @@ self.addEventListener("fetch", event => {
   // Auch das Lernzeit-Widget muss auf den Schul-iPads bei einem Update frisch geladen werden.
   // Andere Dateien/Endpunkte bleiben im üblichen Netzbetrieb.
   const alwaysFresh=url.origin===self.location.origin &&
-    (url.pathname.endsWith(".html")||url.pathname.endsWith("/")||url.pathname.endsWith("/student-progress-widget.js"));
+    (url.pathname.endsWith(".html")||url.pathname.endsWith("/")||url.pathname.endsWith("/student-progress-widget.js")||url.pathname.endsWith("/quarter-reports.js"));
   event.respondWith(alwaysFresh?fetch(request,{cache:"no-store"}):fetch(request));
 });
