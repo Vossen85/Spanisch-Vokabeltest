@@ -20,8 +20,7 @@ function renderMakeupQueue({host,groups,edge,esc,fmtDate,today,reload}){
  const msg=e=>String(e?.message||e||"Unbekannter Fehler");
  const name=t=>t.title||"Test";
  const kind=t=>t.test_type==="grammar"?"Grammatik":t.test_type==="combined"?"Gemischt":"Vokabeln";
- groupList.innerHTML=groups.map(g=>'<div class="qopen"><label><input class="qmchoose" type="checkbox" value="'+esc(g.test.id)+'" checked><strong>'+esc(name(g.test))+' · '+kind(g.test)+'</strong> · '+g.test.duration_minutes+' Min.</label><div class="qnote">Offen: '+(g.missing.map(s=>esc(s.number)).join(", ")||"—")+(g.active?' · Vorbereitete oder offene Version vorhanden':'')+'</div>'+(g.missing.length?'<details><summary>Fehlende Abgaben / Note 6 festlegen</summary>'+g.missing.map(s=>'<div>Schüler '+esc(s.number)+' <button type="button" class="secondary qsmallbutton qmzero" data-test="'+esc(g.test.id)+'" data-student="'+esc(s.id)+'" data-zero="'+(s.zero?"1":"0")+'">'+(s.zero?"6 zurücknehmen":"Mit 6 bewerten")+'</button></div>').join("")+'</details>':'')+'</div>').join("");
- groupList.querySelectorAll(".qmzero").forEach(btn=>btn.addEventListener("click",async()=>{if(busy)return;const undo=btn.dataset.zero==="1";if(!undo&&!confirm("Diese fehlende Leistung mit 0 Oberstufenpunkten bewerten? Nur bei entsprechender schulrechtlicher Grundlage. Ein späterer Nachschreibetest ersetzt die Bewertung."))return;btn.disabled=true;try{await edge("makeup-tests",{action:undo?"unmark_zero":"mark_zero",originalId:btn.dataset.test,studentId:btn.dataset.student});reload()}catch(e){status.textContent=msg(e);btn.disabled=false}}));
+ groupList.innerHTML=groups.map(g=>'<div class="qopen"><label><input class="qmchoose" type="checkbox" value="'+esc(g.test.id)+'" checked><strong>'+esc(name(g.test))+' · '+kind(g.test)+'</strong> · '+g.test.duration_minutes+' Min.</label><div class="qnote">Offen: '+(g.missing.map(s=>esc(s.number)).join(", ")||"—")+(g.active?' · Vorbereitete oder offene Version vorhanden':'')+'</div>'+(g.missing.length?'<p class="qnote">Fehlende Tests zählen bis zum Nachschreiben automatisch mit 0 OP (vorläufige Note 6).</p>':'')+'</div>').join("");
  function setBusy(v){busy=v;body.querySelectorAll(".qmprepare,.qmcreate,.qmstart,.qmclose,.qmnext,.qmprev,.qmrefresh").forEach(b=>b.disabled=v)}
  find(".qmprepare").addEventListener("click",async()=>{
   if(busy)return;const chosen=[...groupList.querySelectorAll(".qmchoose:checked")].map(x=>x.value);
@@ -146,8 +145,6 @@ export function installQuarterReports({supabase,esc,fmtDate,weekMonday,localMond
    const students=(fresh.students||[]).filter(s=>s.course_id===k.course_id).sort((a,b)=>Number(a.student_number)-Number(b.student_number));
    const variants=await batches(usable.map(t=>t.id),ids=>supabase.from("tests").select("id,makeup_of,makeup_date,status,title,test_type").in("makeup_of",ids).order("id"));
    const allTests=[...usable,...variants];const testMap=new Map(allTests.map(t=>[t.id,t]));
-   const absence=await batches(usable.map(t=>t.id),ids=>supabase.from("test_absence_grades").select("test_id,student_user_id").in("test_id",ids).order("test_id").order("student_user_id"));
-   const marked=new Set(absence.map(a=>a.test_id+"::"+a.student_user_id));
    const subs=await batches(allTests.map(t=>t.id),ids=>supabase.from("submissions").select("id,test_id,student_code,student_user_id,status,upper_school_points,grade_text").in("test_id",ids).order("id"));
    const combined=allTests.filter(t=>t.test_type==="combined");
    const questions=await batches(combined.map(t=>t.id),ids=>supabase.from("test_questions").select("id,test_id,question_meta,accepted_answers_snapshot").in("test_id",ids).order("id"));
@@ -161,12 +158,12 @@ export function installQuarterReports({supabase,esc,fmtDate,weekMonday,localMond
     const cells=usable.map(t=>{
      const list=(byTest.get(t.id)||[]).filter(x=>x.student_user_id===st.user_id||(!x.student_user_id&&String(x.student_code)===String(st.student_number)));const s=list.find(x=>x.status==="submitted")||list[0];
      if(s?.status!=="submitted"){
-      const past=t.status==="closed"||t.test_date<today();const joined=st.created_at?.slice(0,10)||"";
+      const past=t.test_date<today()||(t.test_date===today()&&t.status==="closed");const joined=st.created_at?.slice(0,10)||"";
       const eligible=!joined||joined<=t.test_date;
-      const zero=marked.has(t.id+"::"+st.user_id);
+      const zero=past&&eligible;
       if(past&&eligible&&!s)missing.get(t.id).push({id:st.user_id,number:st.student_number,zero});
-      if(past&&eligible&&!s&&zero){all.push(0);if(t.test_type!=="grammar")v.push(0);if(t.test_type!=="vocab")g.push(0);}
-      const msg=s?"Begonnen":!eligible?"Nicht im Kurs":past?(zero?"Fehlt · 0 OP":"Fehlt"):"Offen";
+      if(zero){all.push(0);if(t.test_type!=="grammar")v.push(0);if(t.test_type!=="vocab")g.push(0);}
+      const msg=!eligible?"Nicht im Kurs":zero?(s?"Begonnen · 0 OP (vorl.)":"Fehlt · 0 OP (vorl.)"):s?"Begonnen":"Offen";
       return '<td class="qmiss"'+(t.test_type==="combined"?' colspan="2"':'')+'>'+msg+'</td>';
      }
      const op=s.upper_school_points===null?null:Number(s.upper_school_points),suffix=testMap.get(s.test_id)?.makeup_of?"*":"";
@@ -180,7 +177,7 @@ export function installQuarterReports({supabase,esc,fmtDate,weekMonday,localMond
    }).join("");
    const heads=usable.map(t=>'<th colspan="'+(t.test_type==="combined"?2:1)+'">'+esc(t.title||typeName(t))+'<br>'+fmtDate(t.test_date)+'</th>').join("");
    const subheads=usable.map(t=>t.test_type==="combined"?'<th class="qv">Vok.</th><th class="qg">Gram.</th>':'<th class="'+(t.test_type==="grammar"?"qg":"qv")+'">'+typeName(t)+'</th>').join("");
-   const note='<p class="qnote">Alle Werte in Oberstufenpunkten. Ø Vokabeln und Ø Grammatik aus den jeweiligen Teilnoten; Ø gesamt: '+(weightMode==="parts"?weight+" % Vokabeln / "+(100-weight)+" % Grammatik (sofern beide vorliegen)":"aus den gespeicherten Testnoten, jeder Test zählt einmal")+'. Ø-Noten in Klammern beruhen auf gerundeten Oberstufenpunkten. * = Nachschreibetest in der ursprünglichen Testspalte. Fehlende Tests zählen nur bei ausdrücklich festgelegter Note 6 als 0 OP; spätere Abgaben ersetzen diese Bewertung. Aktive Kurskonten; ältere Abgaben ohne Konto-ID werden nach Schülernummer zugeordnet.</p>';
+   const note='<p class="qnote">Alle Werte in Oberstufenpunkten. Ø Vokabeln und Ø Grammatik aus den jeweiligen Teilnoten; Ø gesamt: '+(weightMode==="parts"?weight+" % Vokabeln / "+(100-weight)+" % Grammatik (sofern beide vorliegen)":"aus den gespeicherten Testnoten, jeder Test zählt einmal")+'. Ø-Noten in Klammern beruhen auf gerundeten Oberstufenpunkten. * = Nachschreibetest in der ursprünglichen Testspalte. Fehlende oder noch nicht abgegebene vergangene Tests zählen automatisch vorläufig mit 0 OP (Note 6); die abgegebene Leistung ersetzt die 0. Zukünftige oder heute noch nicht abgeschlossene Tests zählen nicht als fehlend. Aktive Kurskonten; ältere Abgaben ohne Konto-ID werden nach Schülernummer zugeordnet.</p>';
    const table='<div class="qtable"><table><thead><tr><th rowspan="2">Schüler</th>'+heads+'<th rowspan="2" class="qv">Ø Vok.</th><th rowspan="2" class="qg">Ø Gram.</th><th rowspan="2" class="qtotal">Ø Gesamt</th></tr><tr>'+subheads+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
    const queue=usable.map(t=>({test:t,missing:missing.get(t.id),active:variants.some(v=>v.makeup_of===t.id&&["open","draft"].includes(v.status))})).filter(g=>g.missing.length||g.active);
    return {html:note+table,queue,printHtml:note+table,printable:true};
