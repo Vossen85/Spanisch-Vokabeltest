@@ -3395,7 +3395,7 @@ const html="<!doctype html><html lang='de'><head><meta charset='utf-8'><title>Ko
     setTimeout(()=>$("copyNewLinkBtn").textContent="Link kopieren",1300);
   });
 
-  import("./quarter-reports.js?v=20261209-2").then(({installQuarterReports})=>installQuarterReports({supabase,esc,fmtDate,weekMonday,localMonday,edgeErrorMessage})).catch(error=>console.error("Quartalsauswertungen konnten nicht geladen werden",error));
+  import("./quarter-reports.js?v=20261209-3").then(({installQuarterReports})=>installQuarterReports({supabase,esc,fmtDate,weekMonday,localMonday,edgeErrorMessage})).catch(error=>console.error("Quartalsauswertungen konnten nicht geladen werden",error));
   supabase.auth.onAuthStateChange(()=>setTimeout(refreshUI,0));
   refreshUI();
 </script>
