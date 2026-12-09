@@ -188,6 +188,6 @@ export function installQuarterReports({supabase,esc,fmtDate,weekMonday,localMond
   loadBtn.addEventListener("click",async()=>{clear();const v=version;loadBtn.disabled=true;status.textContent="Auswertung wird geladen …";try{const out=await(mode==="time"?timeReport():testsReport());if(v!==version)return;result.innerHTML=out.html;if(out.queue)renderMakeupQueue({host:result,groups:out.queue,edge,esc,fmtDate,today,reload:()=>loadBtn.click()});status.textContent=label();if(out.printable){print={title:"AVANZA – "+(mode==="time"?"Arbeitszeit":"Testnoten")+" · "+label(),html:out.printHtml||out.html};printBtn.disabled=false}}catch(e){if(v===version)status.textContent=errorText(e)}finally{loadBtn.disabled=false}});
   printBtn.addEventListener("click",()=>{if(print)printReport(print.title,print.html)});
  }
- for(const [id,mode] of [["learningReports","time"],["studentsList","tests"]]){const target=$(id);if(target)makePanel(target,mode)}
+ for(const [id,mode] of [["learningReports","time"]]){const target=$(id);if(target)makePanel(target,mode)}
  return {attachTestQuarterReport:(target,context)=>makePanel(target,"tests",context)};
 }
