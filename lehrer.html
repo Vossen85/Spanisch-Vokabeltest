@@ -545,7 +545,7 @@
 
         <div class="row">
           <div><label for="testCourseId">Kurs für diesen Test</label><select id="testCourseId"><option value="">Kurse werden geladen …</option></select></div>
-          <div><label for="testQuarter">Quartal</label><select id="testQuarter"><option value="">Quartal auswählen</option><option value="1">Quartal 1</option><option value="2">Quartal 2</option><option value="3">Quartal 3</option><option value="4">Quartal 4</option></select></div>
+          <div><label for="testQuarter">Quartal</label><select id="testQuarter"><option value="2">Quartal 2</option><option value="3">Quartal 3</option><option value="4">Quartal 4</option></select></div>
         </div>
         <p class="tiny">Der QR-Code ordnet den Test diesem Kurs und Quartal zu. Die Schüler geben danach nur ihre Schülernummer ein.</p>
         <div id="testCourseMsg" class="msg"></div>
@@ -1424,7 +1424,15 @@
     hideMsg($("testCourseMsg"));
   }
 
+  function refreshTestQuarterOptions(){
+    const date=$(createMode==="grammar"?"grammarTestDate":"testDate").value||new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Berlin",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+    const month=Number(date.slice(5,7)),year=Number(date.slice(0,4))-(month<8?1:0),quarters=year===2026?[2,3,4]:[1,2,3,4];
+    const select=$("testQuarter"),prev=Number(select.value),suggested=month>=8&&month<=10?1:month>=11||month===1?2:month<=4?3:4;
+    select.innerHTML=quarters.map(q=>'<option value="'+q+'">Quartal '+q+'</option>').join("");
+    select.value=String(quarters.includes(prev)?prev:quarters.includes(suggested)?suggested:quarters[0]);
+  }
   function getTestAssignment(messageNode){
+    refreshTestQuarterOptions();
     const courseId=$("testCourseId").value;
     const quarterNumber=Number($("testQuarter").value);
     const course=testCourseCache.find(c=>String(c.id)===courseId);
@@ -2176,6 +2184,7 @@
     if(grammar && !$("grammarTestDate").value){
       $("grammarTestDate").value=new Date().toISOString().slice(0,10);
     }
+    refreshTestQuarterOptions();
     if(combined)loadGrammarCatalog();
   }
 
@@ -2453,7 +2462,7 @@
     const ids=testsCache.map(t=>t.id);
     const courseIds=[...new Set(testsCache.map(t=>t.course_id).filter(Boolean))];
     const coursePromise=courseIds.length
-      ? supabase.from("teacher_courses").select("id,name").in("id",courseIds)
+      ? supabase.functions.invoke("teacher-courses",{body:{action:"list"}}).then(({data,error})=>({data:data?.courses||[],error:error||data?.error||null}))
       : Promise.resolve({data:[],error:null});
     const [{data:subs,error:subErr},{data:tus,error:tuErr},{data:courses,error:courseErr}]=await Promise.all([
       supabase.from("submissions")
@@ -2510,7 +2519,7 @@
     dates.forEach((dateKey)=>{
       const tests=[...groups.get(dateKey)].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
       const [schoolYear,courseKey,quarterKey]=dateKey.split("|");
-      const folderLabel=(testCourseNameCache.get(courseKey)||"Kurs nicht zugeordnet")+" · "+(Number(schoolYear)?schoolYear+"/"+String(Number(schoolYear)+1).slice(-2):"Ohne Schuljahr")+" · "+(Number(quarterKey)?"Quartal "+quarterKey:"Ohne Quartal");
+      const folderLabel=(testCourseNameCache.get(courseKey)||(courseKey==="ohne-kurs"?"Kurs nicht zugeordnet":"Kursname nicht verfügbar"))+" · "+(Number(schoolYear)?schoolYear+"/"+String(Number(schoolYear)+1).slice(-2):"Ohne Schuljahr")+" · "+(Number(quarterKey)?"Quartal "+quarterKey:"Ohne Quartal");
       const dateFolder=document.createElement("div");
       dateFolder.className="date-folder";
       dateFolder.innerHTML=
@@ -2530,7 +2539,7 @@
         folder.innerHTML=
           '<div class="folder-head"><div>'+
             '<div class="folder-title">'+esc(t.title||(t.test_type==="grammar"?"Grammatiktest":t.test_type==="combined"?"Gemischter Test":"Vokabeltest"))+(t.makeup_of?" – Nachschreibeversion":"")+'</div>'+
-            '<div class="folder-meta">'+esc(testCourseNameCache.get(String(t.course_id))||"Kurs nicht zugeordnet")+(t.quarter_number?' · Quartal '+t.quarter_number:'')+' · '+fmtDate(t.makeup_date||t.test_date)+' · '+t.question_count+' '+(t.test_type==="grammar"?"Verb-Aufgaben":t.test_type==="combined"?"gemischte Aufgaben":"Vokabeln")+' · '+t.duration_minutes+' Minuten</div>'+
+            '<div class="folder-meta">'+esc(testCourseNameCache.get(String(t.course_id))||(t.course_id?"Kursname nicht verfügbar":"Kurs nicht zugeordnet"))+(t.quarter_number?' · Quartal '+t.quarter_number:'')+' · '+fmtDate(t.makeup_date||t.test_date)+' · '+t.question_count+' '+(t.test_type==="grammar"?"Verb-Aufgaben":t.test_type==="combined"?"gemischte Aufgaben":"Vokabeln")+' · '+t.duration_minutes+' Minuten</div>'+
             '<div class="badges">'+
               (units.length?units.map(u=>'<span class="badge">'+esc(u)+'</span>').join(""):'')+
               '<span class="badge">'+st.submitted.length+' Abgaben</span>'+
@@ -3209,6 +3218,9 @@ const html="<!doctype html><html lang='de'><head><meta charset='utf-8'><title>Ko
   $("analogResetBtn").addEventListener("click",resetAnalogImport);
   $("refreshStudentsBtn").addEventListener("click",loadDashboard);
   $("refreshTeachersBtn").addEventListener("click",loadTeachers);
+  $("testDate").addEventListener("change",refreshTestQuarterOptions);
+  $("grammarTestDate").addEventListener("change",refreshTestQuarterOptions);
+  refreshTestQuarterOptions();
   $("createVocabModeBtn").addEventListener("click",()=>showCreateMode("vocab"));
   $("createGrammarModeBtn").addEventListener("click",()=>showCreateMode("grammar"));
   $("createCombinedModeBtn").addEventListener("click",()=>showCreateMode("combined"));
@@ -3395,7 +3407,7 @@ const html="<!doctype html><html lang='de'><head><meta charset='utf-8'><title>Ko
     setTimeout(()=>$("copyNewLinkBtn").textContent="Link kopieren",1300);
   });
 
-  import("./quarter-reports.js?v=20261209-3").then(({installQuarterReports})=>installQuarterReports({supabase,esc,fmtDate,weekMonday,localMonday,edgeErrorMessage})).catch(error=>console.error("Quartalsauswertungen konnten nicht geladen werden",error));
+  import("./quarter-reports.js?v=20261209-4").then(({installQuarterReports})=>installQuarterReports({supabase,esc,fmtDate,weekMonday,localMonday,edgeErrorMessage})).catch(error=>console.error("Quartalsauswertungen konnten nicht geladen werden",error));
   supabase.auth.onAuthStateChange(()=>setTimeout(refreshUI,0));
   refreshUI();
 </script>
