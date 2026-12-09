@@ -3109,7 +3109,7 @@ const html="<!doctype html><html lang='de'><head><meta charset='utf-8'><title>Ko
       const students=new Map();
       for(const s of testFolderStudentCache.filter(s=>String(s.course_id)===course&&s.active!==false)){
         const id=String(s.user_id),number=String(s.student_number);
-        students.set(id,{number,rows:[]});
+        students.set(id,{number,rows:[],joined:s.created_at?.slice(0,10)||"",enrolled:true});
       }
       for(const s of submissionsCache.filter(s=>s.status==="submitted"&&byId.has(s.test_id))){
         const number=String(s.student_code),uid=s.student_user_id?String(s.student_user_id):null;
@@ -3121,13 +3121,17 @@ const html="<!doctype html><html lang='de'><head><meta charset='utf-8'><title>Ko
       if(!tests.length){const empty=document.createElement("div");empty.className="empty";empty.textContent="Noch keine Tests in diesem Quartalsordner.";content.appendChild(empty);}
       if(!students.size&&tests.length){const empty=document.createElement("div");empty.className="empty";empty.textContent="Noch keine Schüler oder Testabgaben vorhanden.";content.appendChild(empty);}
       for(const student of [...students.values()].sort((a,b)=>a.number.localeCompare(b.number,"de",{numeric:true}))){
-        const rows=student.rows.sort((a,b)=>new Date(b.submitted_at)-new Date(a.submitted_at));
+        const rowsByOriginal=new Map();
+        for(const s of student.rows.sort((a,b)=>new Date(b.submitted_at)-new Date(a.submitted_at))){const original=byId.get(s.test_id)?.makeup_of||s.test_id;if(!rowsByOriginal.has(original))rowsByOriginal.set(original,s);}
+        const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Berlin",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+        if(student.enrolled)for(const t of tests){if(!t.makeup_of&&t.status!=="draft"&&t.test_date&&(t.test_date<today||(t.test_date===today&&t.status==="closed"))&&(!student.joined||student.joined<=t.test_date)&&!rowsByOriginal.has(t.id))rowsByOriginal.set(t.id,{test_id:t.id,provisionalZero:true,percent:0,upper_school_points:0,grade_text:"6 (vorläufig)"});}
+        const rows=[...rowsByOriginal.values()].sort((a,b)=>String(byId.get(b.test_id)?.test_date||"").localeCompare(String(byId.get(a.test_id)?.test_date||"")));
         const avg=rows.length?rows.reduce((a,s)=>a+n(s.percent),0)/rows.length:null;
         const avgOp=rows.length?rows.reduce((a,s)=>a+n(s.upper_school_points),0)/rows.length:null;
         const box=document.createElement("details");box.className="student-group";
         box.innerHTML='<summary style="cursor:pointer"><strong>Schüler '+esc(student.number)+'</strong> <span class="tiny">· '+rows.length+' Test'+(rows.length===1?"":"s")+'</span>'+(avg===null?'':'<div class="badges"><span class="badge">Ø '+avg.toFixed(1)+' %</span><span class="badge">Ø '+avgOp.toFixed(1)+' OP</span></div>')+'</summary>'+
         (rows.length?'<div style="overflow-x:auto"><table><thead><tr><th>Test</th><th>Datum</th><th>Punkte</th><th>%</th><th>Note</th><th>OP</th></tr></thead><tbody>'+
-        rows.map(s=>{const t=byId.get(s.test_id);return '<tr><td>'+esc(t?.title||"Vokabeltest")+(t?.makeup_of?" (nachgeschrieben)":"")+'</td><td>'+fmtDate(t?.makeup_date||t?.test_date)+'</td><td>'+n(s.raw_points)+' / '+n(s.max_points)+'</td><td>'+n(s.percent).toFixed(1)+' %</td><td>'+esc(s.grade_text||"—")+'</td><td><strong>'+n(s.upper_school_points)+'</strong></td></tr>';}).join("")+
+        rows.map(s=>{const t=byId.get(s.test_id);if(s.provisionalZero)return '<tr><td>'+esc(t?.title||"Test")+' · Nachschreiben offen</td><td>'+fmtDate(t?.test_date)+'</td><td>—</td><td>0 %</td><td>6 (vorläufig)</td><td><strong>0</strong></td></tr>';return '<tr><td>'+esc(t?.title||"Vokabeltest")+(t?.makeup_of?" (nachgeschrieben)":"")+'</td><td>'+fmtDate(t?.makeup_date||t?.test_date)+'</td><td>'+n(s.raw_points)+' / '+n(s.max_points)+'</td><td>'+n(s.percent).toFixed(1)+' %</td><td>'+esc(s.grade_text||"—")+'</td><td><strong>'+n(s.upper_school_points)+'</strong></td></tr>';}).join("")+
         '</tbody></table></div>':'<p class="tiny">Noch keine abgegebenen Tests in diesem Quartal.</p>');
         content.appendChild(box);
       }
@@ -3475,7 +3479,7 @@ const html="<!doctype html><html lang='de'><head><meta charset='utf-8'><title>Ko
     setTimeout(()=>$("copyNewLinkBtn").textContent="Link kopieren",1300);
   });
 
-  import("./quarter-reports.js?v=20261209-6").then(({installQuarterReports})=>{const api=installQuarterReports({supabase,esc,fmtDate,weekMonday,localMonday,edgeErrorMessage});attachQuarterReport=api.attachTestQuarterReport;renderTests();renderStudents();}).catch(error=>console.error("Quartalsauswertungen konnten nicht geladen werden",error));
+  import("./quarter-reports.js?v=20261209-7").then(({installQuarterReports})=>{const api=installQuarterReports({supabase,esc,fmtDate,weekMonday,localMonday,edgeErrorMessage});attachQuarterReport=api.attachTestQuarterReport;renderTests();renderStudents();}).catch(error=>console.error("Quartalsauswertungen konnten nicht geladen werden",error));
   supabase.auth.onAuthStateChange(()=>setTimeout(refreshUI,0));
   refreshUI();
 </script>
