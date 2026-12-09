@@ -94,7 +94,7 @@
     <input id="studentCode" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="off" placeholder="z. B. 17">
     <p class="tiny">Mit dem Klick auf „Test starten“ beginnt deine Bearbeitungszeit.</p>
     <button id="startBtn" class="primary">Test starten</button>
-    <div id="startMsg" class="msg"></div>
+    <div id="startMsg" class="msg"></div><p id="makeupLogin" class="hidden"><a id="makeupLoginLink" href="konto.html">Mit persönlichem AVANZA-Schülerkonto anmelden</a></p>
   </section>
 
   <section id="testArea" class="hidden">
@@ -191,8 +191,11 @@
     return [d,m,y].join(".");
   }
 
+  let makeupClient=null;
   async function api(body){
-    const { data, error } = await supabase.functions.invoke("student-test", { body });
+    let client=supabase;
+    if(body.action==="start"&&currentTestMeta?.makeup){makeupClient ||= createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{storageKey:"avanza-student-auth-token",persistSession:true,autoRefreshToken:true}});client=makeupClient;}
+    const { data, error } = await client.functions.invoke("student-test", { body });
     if(error){
       let msg = "Verbindung zum Testserver fehlgeschlagen.";
       try{
@@ -220,6 +223,7 @@
       const data = await api({ action:"info", code });
       $("loadingCard").classList.add("hidden");
       currentTestMeta = data.test;
+      if(data.test.makeup){$("makeupLogin").classList.remove("hidden");$("makeupLoginLink").href="konto.html?next=makeup-vocab&code="+encodeURIComponent(code);}
       $("startTitle").textContent = data.test.title;
       $("startCourse").textContent = data.test.courseName || "Nicht zugeordnet";
       $("startQuarter").textContent = data.test.quarterNumber ? "Quartal " + data.test.quarterNumber : "—";
