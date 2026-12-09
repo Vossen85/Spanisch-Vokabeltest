@@ -683,6 +683,11 @@
           </div>
           <button id="refreshTestsBtn" class="secondary">Aktualisieren</button>
         </div>
+        <div class="actions"><button id="addTestQuarterFolderBtn" class="primary" type="button" aria-expanded="false">+ Quartalsordner hinzufügen</button></div>
+        <div id="testQuarterFolderForm" class="folder hidden" style="margin-top:12px">
+          <div class="row"><label>Kurs<select id="testFolderCourse"></select></label><label>Schuljahr (Beginn)<input id="testFolderYear" type="number" min="2026" max="2100" step="1"></label><label>Quartal<select id="testFolderQuarter"></select></label></div>
+          <div id="testFolderMsg" class="msg"></div><div class="actions"><button id="saveTestQuarterFolderBtn" class="primary" type="button">Ordner anlegen</button><button id="cancelTestQuarterFolderBtn" class="secondary" type="button">Abbrechen</button></div>
+        </div>
         <div id="testsMsg" class="msg"></div>
         <div id="testsList" class="folders"></div>
       </div>
@@ -847,6 +852,8 @@
   let testsCache = [];
   let testCourseCache = [];
   let testCourseNameCache = new Map();
+  let testQuarterFoldersCache=[],testFolderCourseCache=[],attachQuarterReport=null;
+  let testFolderLoadReady=false;
   let submissionsCache = [];
   let testUnitsCache = [];
   let currentView = null;
@@ -1773,6 +1780,7 @@
     const {data:{session}}=await supabase.auth.getSession();
     if(!session){
       currentView=null;
+      testsCache=[];submissionsCache=[];testQuarterFoldersCache=[];testFolderCourseCache=[];testCourseNameCache=new Map();testFolderLoadReady=false;toggleNewTestFolder(false);renderTests();renderStudents();
       $("appIntro").classList.remove("hidden");
       teacherMotivationUserId=null;
       setTeacherMotivationModes([]);
@@ -2447,37 +2455,64 @@
     $("grammarPlanCard").scrollIntoView({behavior:"smooth",block:"start"});
   }
 
+  function testFolderYearForDate(date){return date?Number(date.slice(0,4))-(Number(date.slice(5,7))<8?1:0):0;}
+  function testFolderKey(year,course,quarter){return String(year)+"|"+(course||"ohne-kurs")+"|"+(quarter||0);}
+  function existingTestFolderKeys(){return new Set([...testQuarterFoldersCache.map(f=>testFolderKey(f.school_year,f.course_id,f.quarter_number)),...testsCache.map(t=>testFolderKey(testFolderYearForDate(t.test_date),t.course_id,t.quarter_number))]);}
+  function updateNewTestFolderOptions(){
+    const course=$("testFolderCourse"),year=Number($("testFolderYear").value),quarter=$("testFolderQuarter"),prev=Number(quarter.value),keys=existingTestFolderKeys();
+    const qs=(year===2026?[2,3,4]:[1,2,3,4]).filter(q=>!keys.has(testFolderKey(year,course.value,q)));
+    quarter.innerHTML=qs.map(q=>'<option value="'+q+'">Quartal '+q+'</option>').join("")||'<option value="">Alle Quartale angelegt</option>';
+    if(qs.includes(prev))quarter.value=String(prev);
+    $("saveTestQuarterFolderBtn").disabled=!testFolderLoadReady||!course.value||!Number.isInteger(year)||year<2026||year>2100||!qs.length;
+  }
+  function fillNewTestFolderCourses(){const select=$("testFolderCourse"),prev=select.value;select.innerHTML=testFolderCourseCache.filter(c=>c.active!==false).map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join("")||'<option value="">Keine aktiven Kurse</option>';if(testFolderCourseCache.some(c=>c.id===prev&&c.active!==false))select.value=prev;updateNewTestFolderOptions();}
+  function toggleNewTestFolder(open){const box=$("testQuarterFolderForm");box.classList.toggle("hidden",!open);$("addTestQuarterFolderBtn").setAttribute("aria-expanded",String(open));if(open){hideMsg($("testFolderMsg"));if(!$("testFolderYear").value){const now=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Berlin",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());$("testFolderYear").value=String(testFolderYearForDate(now));}fillNewTestFolderCourses();}}
+  $("addTestQuarterFolderBtn").addEventListener("click",()=>toggleNewTestFolder($("testQuarterFolderForm").classList.contains("hidden")));
+  $("cancelTestQuarterFolderBtn").addEventListener("click",()=>toggleNewTestFolder(false));
+  $("testFolderCourse").addEventListener("change",updateNewTestFolderOptions);
+  $("testFolderYear").addEventListener("input",updateNewTestFolderOptions);
+  $("saveTestQuarterFolderBtn").addEventListener("click",async()=>{
+    const btn=$("saveTestQuarterFolderBtn"),course=$("testFolderCourse").value,year=Number($("testFolderYear").value),quarter=Number($("testFolderQuarter").value),key=testFolderKey(year,course,quarter);
+    if(!testFolderLoadReady||!testFolderCourseCache.some(c=>c.id===course&&c.active!==false)||!Number.isInteger(year)||year<2026||year>2100||!(year===2026?[2,3,4]:[1,2,3,4]).includes(quarter)||existingTestFolderKeys().has(key))return;
+    btn.disabled=true;hideMsg($("testFolderMsg"));
+    try{const {error}=await supabase.from("teacher_test_quarter_folders").insert({course_id:course,school_year:year,quarter_number:quarter});if(error)throw error;toggleNewTestFolder(false);await loadDashboard();showMsg($("testsMsg"),"Quartalsordner angelegt.","ok");}
+    catch(e){showMsg($("testFolderMsg"),e.code==="23505"?"Dieser Quartalsordner ist bereits vorhanden.":(e.message||"Ordner konnte nicht angelegt werden."),"err");}finally{updateNewTestFolderOptions()}
+  });
+
   async function loadDashboard(){
     hideMsg($("testsMsg"));
-    const {data:tests,error:testErr}=await supabase.from("tests")
-      .select("id,public_code,title,test_date,question_count,duration_minutes,status,created_at,test_type,course_id,quarter_number,makeup_of,makeup_date")
-      .order("created_at",{ascending:false});
+    testFolderLoadReady=false;$("saveTestQuarterFolderBtn").disabled=true;
+    const [{data:tests,error:testErr},{data:folders,error:folderErr},{data:courseData,error:courseErr}]=await Promise.all([
+      supabase.from("tests").select("id,public_code,title,test_date,question_count,duration_minutes,status,created_at,test_type,course_id,quarter_number,makeup_of,makeup_date").order("created_at",{ascending:false}),
+      supabase.from("teacher_test_quarter_folders").select("course_id,school_year,quarter_number"),
+      supabase.functions.invoke("teacher-courses",{body:{action:"list"}})
+    ]);
+    testQuarterFoldersCache=folderErr?[]:(folders||[]);
+    testFolderCourseCache=courseErr||courseData?.error?[]:(courseData?.courses||[]);
+    testCourseNameCache=new Map(testFolderCourseCache.map(c=>[String(c.id),c.name]));
+    testFolderLoadReady=!testErr&&!folderErr&&!courseErr&&!courseData?.error;
+    if(!testFolderLoadReady&&!testErr)showMsg($("testsMsg"),"Quartalsordner oder Kursliste konnten nicht vollständig geladen werden.","err");
     if(testErr){showMsg($("testsMsg"),"Tests konnten nicht geladen werden.","err");return}
     testsCache=tests||[];
+    fillNewTestFolderCourses();
 
     if(!testsCache.length){
       submissionsCache=[];testUnitsCache=[];
       renderTests();renderStudents();return;
     }
     const ids=testsCache.map(t=>t.id);
-    const courseIds=[...new Set(testsCache.map(t=>t.course_id).filter(Boolean))];
-    const coursePromise=courseIds.length
-      ? supabase.functions.invoke("teacher-courses",{body:{action:"list"}}).then(({data,error})=>({data:data?.courses||[],error:error||data?.error||null}))
-      : Promise.resolve({data:[],error:null});
-    const [{data:subs,error:subErr},{data:tus,error:tuErr},{data:courses,error:courseErr}]=await Promise.all([
+    const [{data:subs,error:subErr},{data:tus,error:tuErr}]=await Promise.all([
       supabase.from("submissions")
         .select("id,test_id,student_code,started_at,deadline_at,submitted_at,status,raw_points,max_points,percent,grade_text,upper_school_points,auto_submitted,access_token")
         .in("test_id",ids)
         .order("created_at",{ascending:false}),
       supabase.from("test_units")
         .select("test_id,unit_id,units(unit_key,title)")
-        .in("test_id",ids),
-      coursePromise
+        .in("test_id",ids)
     ]);
     if(subErr){showMsg($("testsMsg"),"Ergebnisse konnten nicht geladen werden.","err");return}
     submissionsCache=subs||[];
     testUnitsCache=tuErr?[]:(tus||[]);
-    testCourseNameCache=courseErr?new Map() : new Map((courses||[]).map(c=>[String(c.id),c.name]));
     renderTests();
     renderStudents();
   }
@@ -2497,16 +2532,17 @@
   function renderTests(){
     const root=$("testsList");
     root.innerHTML="";
-    if(!testsCache.length){
-      root.innerHTML='<div class="empty">Noch keine Tests vorhanden.</div>';
+    if(!testsCache.length&&!testQuarterFoldersCache.length){
+      root.innerHTML='<div class="empty">Noch keine Quartalsordner oder Tests vorhanden.</div>';
       return;
     }
 
     const groups=new Map();
+    for(const f of testQuarterFoldersCache)groups.set(testFolderKey(f.school_year,f.course_id,f.quarter_number),[]);
     for(const t of testsCache){
       const date=t.test_date||"";
-      const year=date?Number(date.slice(0,4))-(Number(date.slice(5,7))<8?1:0):0;
-      const key=String(year)+"|"+(t.course_id||"ohne-kurs")+"|"+(t.quarter_number||0);
+      const year=testFolderYearForDate(date);
+      const key=testFolderKey(year,t.course_id,t.quarter_number);
       if(!groups.has(key))groups.set(key,[]);
       groups.get(key).push(t);
     }
@@ -2530,6 +2566,10 @@
         '<div class="date-tests hidden"></div>';
 
       const dateTests=dateFolder.querySelector(".date-tests");
+      if(attachQuarterReport&&courseKey!=="ohne-kurs"&&Number(schoolYear)>=2026&&Number(quarterKey)>=1&&!(Number(schoolYear)===2026&&Number(quarterKey)===1)){
+        attachQuarterReport(dateTests,{course_id:courseKey,school_year:Number(schoolYear),quarter_number:Number(quarterKey),courseName:testCourseNameCache.get(courseKey)||"Kurs"});
+      }
+      if(!tests.length){const empty=document.createElement("div");empty.className="empty";empty.textContent="Noch keine Tests in diesem Quartalsordner. Neue Tests werden anhand von Kurs, Schuljahr und Quartal automatisch hier eingeordnet.";dateTests.appendChild(empty);}
       for(const t of tests){
         const st=testStats(t.id);
         const units=unitsForTest(t.id);
@@ -3407,7 +3447,7 @@ const html="<!doctype html><html lang='de'><head><meta charset='utf-8'><title>Ko
     setTimeout(()=>$("copyNewLinkBtn").textContent="Link kopieren",1300);
   });
 
-  import("./quarter-reports.js?v=20261209-4").then(({installQuarterReports})=>installQuarterReports({supabase,esc,fmtDate,weekMonday,localMonday,edgeErrorMessage})).catch(error=>console.error("Quartalsauswertungen konnten nicht geladen werden",error));
+  import("./quarter-reports.js?v=20261209-5").then(({installQuarterReports})=>{const api=installQuarterReports({supabase,esc,fmtDate,weekMonday,localMonday,edgeErrorMessage});attachQuarterReport=api.attachTestQuarterReport;renderTests();}).catch(error=>console.error("Quartalsauswertungen konnten nicht geladen werden",error));
   supabase.auth.onAuthStateChange(()=>setTimeout(refreshUI,0));
   refreshUI();
 </script>
