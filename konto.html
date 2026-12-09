@@ -21,6 +21,7 @@
   @media print{.avanza-home-header{display:none!important}}
   </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./student-quarter-ui.js?v=20261209-1"></script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="¡Avanza!">
   <meta name="mobile-web-app-capable" content="yes">
@@ -45,7 +46,7 @@
 <div id="accountArea" class="hidden">
 <div id="accountName" class="account-name"></div>
 <p class="tiny">Du bist angemeldet. Deine Lernfortschritte werden unter diesem anonymen Schülerkonto gespeichert.</p>
-<section class="test-history" aria-labelledby="testHistoryHeading"><h2 id="testHistoryHeading">Meine Tests und Noten</h2><div id="testHistoryStatus" class="test-history-status">Testergebnisse werden geladen …</div><div id="testHistory"></div></section>
+<section class="test-history" aria-labelledby="testHistoryHeading"><h2 id="testHistoryHeading">Meine Tests und Noten</h2><div id="testHistoryStatus" class="test-history-status">Testergebnisse werden geladen …</div><div id="testHistory"></div></section><div id="accountQuarterTime"></div>
 <div class="row">
 <a id="continueBtn" class="button primary" href="uebung.html?personalisiert=1&v=20261107-2">Zum Lernbereich</a>
 <a class="button secondary" href="grammatik-karten.html?personalisiert=1&v=20261107-2">Direkt zu den Grammatik-Karteikarten</a>
@@ -63,17 +64,21 @@ async function studentProgress(body){const {data,error}=await studentClient.func
 function esc(s){return String(s??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#039;"}[ch]))}
 function formatTestDate(value){if(!value)return"—";const [y,m,d]=value.slice(0,10).split("-");return d+"."+m+"."+y}
 let testHistoryRefresh=null;
-let testHistoryResults=[];
+let testHistoryResults=[],testHistoryVersion=0,testHistoryOwner=null;
 async function loadTestHistory(){
-  $("testHistoryStatus").textContent="Testergebnisse werden geladen …";
-  const {data,error}=await studentClient.functions.invoke("student-test-history",{body:{}});
-  if(error||data?.error){$("testHistoryStatus").textContent=data?.error||"Testergebnisse konnten nicht geladen werden.";return}
-  const results=data.results||[];
-  if(!results.length){$("testHistoryStatus").textContent="Für dieses Konto liegen noch keine abgeschlossenen Tests vor."; $("testHistory").innerHTML="";return}
-  $("testHistoryStatus").textContent="Tippe auf einen Test und öffne die Korrektur als PDF.";
-  testHistoryResults=results;
-  $("testHistory").innerHTML=renderTestResults(results,esc,formatTestDate);
-  $("testHistory").querySelectorAll(".student-test-pdf-btn").forEach(btn=>btn.addEventListener("click",()=>openStudentCorrectionPdf(testHistoryResults[Number(btn.dataset.resultIndex)])));
+  const request=++testHistoryVersion,root=$("testHistory"),status=$("testHistoryStatus"),uid=(await studentClient.auth.getSession()).data?.session?.user?.id;
+  if(request!==testHistoryVersion)return;
+  if(testHistoryOwner!==uid){testHistoryOwner=uid;root.innerHTML="";$("accountQuarterTime").innerHTML="";testHistoryResults=[];}
+  if(!uid)return;
+  if(!root.innerHTML)status.textContent="Quartalsübersicht wird geladen …";
+  try{
+    const [history,quarter]=await Promise.all([studentClient.functions.invoke("student-test-history",{body:{}}),window.AvznaQuarterUI.load(studentClient).catch(()=>null)]);
+    if(request!==testHistoryVersion||(await studentClient.auth.getSession()).data?.session?.user?.id!==uid)return;
+    const results=history.data?.results||[];
+    if(quarter){testHistoryResults=window.AvznaQuarterUI.archive(results,quarter);window.AvznaQuarterUI.renderTests(root,quarter,results,openStudentCorrectionPdf,renderTestResults(testHistoryResults,esc,formatTestDate));window.AvznaQuarterUI.renderTime($("accountQuarterTime"),quarter);status.textContent=history.error||history.data?.error?"Quartalsnoten geladen; Korrekturen momentan nicht verfügbar.":"Tippe auf einen Test, um ihn zu öffnen.";}
+    else{if(history.error||history.data?.error)throw Error("Testergebnisse konnten nicht geladen werden.");testHistoryResults=results;root.innerHTML=renderTestResults(results,esc,formatTestDate);$("accountQuarterTime").textContent="Quartalsarbeitszeit momentan nicht verfügbar.";status.textContent="Quartalsübersicht momentan nicht verfügbar. Hier sind deine bisherigen Ergebnisse.";}
+    root.querySelectorAll(".student-test-pdf-btn").forEach(btn=>btn.addEventListener("click",()=>{const r=testHistoryResults[Number(btn.dataset.resultIndex)];if(r)openStudentCorrectionPdf(r)}));
+  }catch(e){if(request===testHistoryVersion)status.textContent=e.message||"Testergebnisse konnten nicht geladen werden."}
 }
 function formatHistoryPoints(value){
   return new Intl.NumberFormat("de-DE",{maximumFractionDigits:1}).format(Number(value)||0);
@@ -136,7 +141,7 @@ function renderTestResults(results,escapeHtml,dateFormatter){
 function continueUrl(){const params=new URLSearchParams(location.search),next=params.get("next"),code=String(params.get("code")||"").toUpperCase();if((next==="makeup-vocab"||next==="makeup-grammar")&&/^[A-Z0-9]{8}$/.test(code))return (next==="makeup-vocab"?"test.html":"grammatik-test.html")+"?code="+encodeURIComponent(code);if(next==="grammar")return "grammatik-karten.html?personalisiert=1&v=20261107-2";if(next==="report")return "lernfortschritt.html";if(next==="tests")return "uebung.html?personalisiert=1#tests";return "uebung.html?personalisiert=1"}
 async function refreshAccount(){
   const {data}=await studentClient.auth.getSession();
-  if(!data?.session){$("loginArea").classList.remove("hidden");$("accountArea").classList.add("hidden");return}
+  if(!data?.session){testHistoryVersion++;testHistoryOwner=null;testHistoryResults=[];$("testHistory").innerHTML="";$("accountQuarterTime").innerHTML="";if(testHistoryRefresh){clearInterval(testHistoryRefresh);testHistoryRefresh=null;}$("loginArea").classList.remove("hidden");$("accountArea").classList.add("hidden");return}
   try{
     const me=await studentProgress({action:"me"});
     $("accountName").textContent=(me.courseName||"Kurs")+" · Schüler "+me.studentNumber;
