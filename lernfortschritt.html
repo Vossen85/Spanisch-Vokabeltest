@@ -14,8 +14,9 @@
 <header class="avanza-home-header"><a class="avanza-home-link" href="uebung.html?personalisiert=1" aria-label="Zur Lernstartseite"><img src="./icons/avanza-schueler.svg" alt="¡Avanza!"></a></header>
 <a class="home-link" href="uebung.html?personalisiert=1">← Zurück zum Lernbereich</a>
 <section class="panel hero"><h1>Lernfortschritt</h1><p>Deine Lernzeit und Übungsergebnisse – nach Wochen geordnet.</p><div id="summary" class="summary"><div class="metric"><span>Diese Woche</span><strong>…</strong></div></div></section>
+<div id="quarterTimeOverview" aria-live="polite"></div>
 <section class="panel"><h2>Deine Wochenberichte</h2><p class="report-hint">Die Balken zeigen, wie viele Antworten pro Rubrik direkt richtig waren. Unter „Bereiche“ stehen die geübten Lektionen oder Grammatikthemen.</p><div id="weeks" class="week-list"><div class="loading">Deine Lernzeiten und Ergebnisse werden geladen …</div></div><div id="error" class="error"></div></section>
-</main><script>
+</main><script src="./student-quarter-ui.js?v=20261209-1"></script><script>
 const SUPABASE_URL="https://jzolxrqrrljwpmjbdxmo.supabase.co";
 const SUPABASE_KEY="sb_publishable_AGUrdmy8nEQZJlPfgd9qbw_J6xkojrj";
 const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{storageKey:"avanza-student-auth-token",persistSession:true,autoRefreshToken:true}});
@@ -60,6 +61,10 @@ function render(report){
 async function load(){
  const {data}=await client.auth.getSession();
  if(!data?.session){location.replace("konto.html?next=report");return}
+ const sessionUser=data.session.user.id;
+ const quarterRoot=document.getElementById("quarterTimeOverview");
+ quarterRoot.textContent="Quartalsarbeitszeit wird geladen …";
+ void window.AvznaQuarterUI.load(client).then(async data=>{if((await client.auth.getSession()).data?.session?.user?.id===sessionUser)window.AvznaQuarterUI.renderTime(quarterRoot,data,{expanded:false,link:false})}).catch(()=>{quarterRoot.textContent="Quartalsarbeitszeit konnte nicht geladen werden."});
  const [me,report]=await Promise.all([
    client.functions.invoke("student-progress",{body:{action:"me"}}),
    client.functions.invoke("student-progress",{body:{action:"learning_report"}})
