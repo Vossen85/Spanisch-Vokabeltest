@@ -679,7 +679,7 @@
         <div class="topline">
           <div>
             <h2>Meine Tests</h2>
-            <div class="tiny">Jeder Test ist wie ein Ordner. Öffne ihn für QR-Code und Auswertung.</div>
+            <div class="tiny">Tests sind nach Kurs, Schuljahr und Quartal geordnet. Öffne einen Test für QR-Code und Einzelauswertung.</div>
           </div>
           <button id="refreshTestsBtn" class="secondary">Aktualisieren</button>
         </div>
@@ -2495,24 +2495,27 @@
 
     const groups=new Map();
     for(const t of testsCache){
-      const key=t.test_date||"ohne-datum";
+      const date=t.test_date||"";
+      const year=date?Number(date.slice(0,4))-(Number(date.slice(5,7))<8?1:0):0;
+      const key=String(year)+"|"+(t.course_id||"ohne-kurs")+"|"+(t.quarter_number||0);
       if(!groups.has(key))groups.set(key,[]);
       groups.get(key).push(t);
     }
 
     const dates=[...groups.keys()].sort((a,b)=>{
-      if(a==="ohne-datum")return 1;
-      if(b==="ohne-datum")return -1;
-      return b.localeCompare(a);
+      const [ay,ac,aq]=a.split("|"),[by,bc,bq]=b.split("|");
+      return Number(by)-Number(ay)||String(testCourseNameCache.get(ac)||ac).localeCompare(String(testCourseNameCache.get(bc)||bc),"de")||Number(bq)-Number(aq);
     });
 
     dates.forEach((dateKey)=>{
       const tests=[...groups.get(dateKey)].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+      const [schoolYear,courseKey,quarterKey]=dateKey.split("|");
+      const folderLabel=(testCourseNameCache.get(courseKey)||"Kurs nicht zugeordnet")+" · "+(Number(schoolYear)?schoolYear+"/"+String(Number(schoolYear)+1).slice(-2):"Ohne Schuljahr")+" · "+(Number(quarterKey)?"Quartal "+quarterKey:"Ohne Quartal");
       const dateFolder=document.createElement("div");
       dateFolder.className="date-folder";
       dateFolder.innerHTML=
         '<div class="date-folder-head">'+
-          '<div><div class="date-folder-title">'+(dateKey==="ohne-datum"?"Ohne Datum":fmtDate(dateKey))+'</div></div>'+
+          '<div><div class="date-folder-title">'+esc(folderLabel)+'</div></div>'+
           '<button class="secondary toggleDateBtn" type="button" aria-expanded="false">Aufklappen</button>'+
         '</div>'+
         '<div class="date-tests hidden"></div>';
@@ -2527,7 +2530,7 @@
         folder.innerHTML=
           '<div class="folder-head"><div>'+
             '<div class="folder-title">'+esc(t.title||(t.test_type==="grammar"?"Grammatiktest":t.test_type==="combined"?"Gemischter Test":"Vokabeltest"))+'</div>'+
-            '<div class="folder-meta">'+(testCourseNameCache.get(String(t.course_id))||"Kurs nicht zugeordnet")+(t.quarter_number?' · Quartal '+t.quarter_number:'')+' · '+t.question_count+' '+(t.test_type==="grammar"?"Verb-Aufgaben":t.test_type==="combined"?"gemischte Aufgaben":"Vokabeln")+' · '+t.duration_minutes+' Minuten</div>'+
+            '<div class="folder-meta">'+esc(testCourseNameCache.get(String(t.course_id))||"Kurs nicht zugeordnet")+(t.quarter_number?' · Quartal '+t.quarter_number:'')+' · '+fmtDate(t.test_date)+' · '+t.question_count+' '+(t.test_type==="grammar"?"Verb-Aufgaben":t.test_type==="combined"?"gemischte Aufgaben":"Vokabeln")+' · '+t.duration_minutes+' Minuten</div>'+
             '<div class="badges">'+
               (units.length?units.map(u=>'<span class="badge">'+esc(u)+'</span>').join(""):'')+
               '<span class="badge">'+st.submitted.length+' Abgaben</span>'+
@@ -3392,6 +3395,7 @@ const html="<!doctype html><html lang='de'><head><meta charset='utf-8'><title>Ko
     setTimeout(()=>$("copyNewLinkBtn").textContent="Link kopieren",1300);
   });
 
+  import("./quarter-reports.js?v=20261209-1").then(({installQuarterReports})=>installQuarterReports({supabase,esc,fmtDate,weekMonday,localMonday,edgeErrorMessage})).catch(error=>console.error("Quartalsauswertungen konnten nicht geladen werden",error));
   supabase.auth.onAuthStateChange(()=>setTimeout(refreshUI,0));
   refreshUI();
 </script>
