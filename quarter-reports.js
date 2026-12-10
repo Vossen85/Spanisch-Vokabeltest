@@ -6,7 +6,7 @@ function schoolYear(date){const y=Number(String(date).slice(0,4));return Number(
 
 function average(values){return values.length?values.reduce((a,b)=>a+b,0)/values.length:null}
 
-function combinedPoints(questions,answers){const byId=new Map(answers.map(a=>[String(a.question_id),Number(a.teacher_points??a.auto_points??0)]));const totals={vocab:[0,0],grammar:[0,0]};for(const q of questions){const k=q.question_meta?.kind==="vocab"?"vocab":"grammar";totals[k][0]+=byId.get(String(q.id))||0;totals[k][1]+=k==="vocab"?1:Math.max(1,q.accepted_answers_snapshot?.length||0)}return Object.fromEntries(Object.entries(totals).map(([k,[p,m]])=>[k,m?pointsForPercent(p/m*100):null]))}
+function combinedPoints(questions,answers){const byId=new Map(answers.map(a=>[String(a.question_id),Number(a.teacher_points??a.auto_points??0)]));const totals={vocab:[0,0],grammar:[0,0]};for(const q of questions){const k=q.question_meta?.kind==="vocab"?"vocab":"grammar";totals[k][0]+=byId.get(String(q.id))||0;totals[k][1]+=k==="vocab"?1:Math.max(1,q.accepted_answers_snapshot?.length||0)}return Object.fromEntries(Object.entries(totals).map(([k,[p,m]])=>[k,m?pointsForPercent(Math.round(p/m*1000)/10):null]))}
 
 function renderMakeupQueue({host,groups,edge,esc,fmtDate,today,reload}){
  const wrap=document.createElement("section");wrap.className="qmakeup";
@@ -98,7 +98,7 @@ export function installQuarterReports({supabase,esc,fmtDate,weekMonday,localMond
  function makePanel(target,mode,fixed=null){
   const root=document.createElement("details");root.className="qreport";
   root.innerHTML='<summary>'+ (mode==="time"?"Quartalsordner – Arbeitszeit":"Quartalsordner – Testnoten")+'</summary><div class="qfilters"><label>Kurs<select class="qc"><option value="">Kurse laden …</option></select></label><label>Schuljahr (Beginn)<input class="qy" type="number" min="2026" max="2100" value="'+schoolYear(today())+'"></label><label>Quartal<select class="qq">'+availableQuarters(schoolYear(today())).map(q=>'<option value="'+q+'" '+(q===defaultQuarter()?'selected':'')+'>Quartal '+q+'</option>').join("")+'</select></label></div>'+
-  (mode==="time"?'<div class="qfilters"><label>Erste Aufgabenwoche (Montag)<input class="qstart" type="date"></label><label>Letzte Aufgabenwoche (Montag)<input class="qend" type="date"></label></div><p class="qnote">Lege die Grenzen einmal pro Quartal fest. Alle bisher begonnenen Wochen mit einer Wochenaufgabe werden automatisch berücksichtigt.</p>':'<p class="qnote">Die bereits beim Erstellen gespeicherte Quartalsnummer bestimmt den Ordner. Schuljahr: 1. August bis 31. Juli.</p><div class="qfilters"><label>Gesamtnote<select class="qweight"><option value="tests">Alle Tests gleich gewichten</option><option value="parts">Vokabeln und Grammatik gewichten</option></select></label><label class="qweightlabel" hidden>Vokabelanteil in %<input class="qvweight" type="number" min="0" max="100" value="50"></label></div>')+
+  (mode==="time"?'<div class="qfilters"><label>Erste Aufgabenwoche (Montag)<input class="qstart" type="date"></label><label>Letzte Aufgabenwoche (Montag)<input class="qend" type="date"></label></div><p class="qnote">Lege die Grenzen einmal pro Quartal fest. Alle bisher begonnenen Wochen mit einer Wochenaufgabe werden automatisch berücksichtigt.</p>':'<p class="qnote">Die bereits beim Erstellen gespeicherte Quartalsnummer bestimmt den Ordner. Schuljahr: 1. August bis 31. Juli.</p><p class="qnote">Gesamtnote: 50 % Vokabeln und 50 % Grammatik.</p>')+
   '<div class="qactions">'+(mode==="time"?'<button type="button" class="secondary qsave">Quartalsordner speichern</button>':'')+'<button type="button" class="primary qload">Auswertung anzeigen</button><button type="button" class="secondary qprint" disabled>PDF / Drucken</button></div><div class="qstatus" role="status"></div><div class="qresult"></div>';
   if(fixed){root.querySelector(".qfilters").hidden=true;root.querySelector(".qfilters").style.display="none";const hint=root.querySelector(".qnote");if(hint)hint.textContent="Diese Übersicht umfasst automatisch alle Tests in diesem Quartalsordner.";target.prepend(root);}else target.before(root);
   let rosterData=null,print=null,version=0,loaded=false,accountId=null;
@@ -117,7 +117,7 @@ export function installQuarterReports({supabase,esc,fmtDate,weekMonday,localMond
   year.addEventListener("change",()=>{const prev=Number(quarter.value),qs=availableQuarters(year.value);quarter.innerHTML=qs.map(q=>'<option value="'+q+'">Quartal '+q+'</option>').join("");quarter.value=String(qs.includes(prev)?prev:qs[0]);refreshPeriod()});
   supabase.auth.onAuthStateChange((_event,session)=>{const uid=session?.user?.id||null;if(uid!==accountId){accountId=uid;loaded=false;rosterData=null;clear();root.open=false;sel.innerHTML='<option value="">Kurse laden …</option>';if(mode==="time"){node(root,".qstart").value="";node(root,".qend").value=""}}});
   }
-  if(mode==="tests"){node(root,".qweight").addEventListener("change",()=>{clear();node(root,".qweightlabel").hidden=node(root,".qweight").value!=="parts"});node(root,".qvweight").addEventListener("input",clear)}
+
   function range(){const start=node(root,".qstart").value,end=node(root,".qend").value;if(!start||!end||weekMonday(start)!==start||weekMonday(end)!==end||start>end)throw Error("Bitte zwei Montage in der richtigen Reihenfolge wählen.");if((Date.parse(end)-Date.parse(start))/86400000>357)throw Error("Der Zeitraum darf höchstens 52 Wochen umfassen.");return {start_week:start,end_week:end}}
   if(mode==="time"){
    for(const cls of [".qstart",".qend"])node(root,cls).addEventListener("change",clear);
@@ -137,7 +137,7 @@ export function installQuarterReports({supabase,esc,fmtDate,weekMonday,localMond
   }
   async function testsReport(){
    const k=validKey(),from=k.school_year+"-08-01",to=(k.school_year+1)+"-08-01";
-   const weightMode=node(root,".qweight").value,weight=Number(node(root,".qvweight").value);if(weightMode==="parts"&&(!Number.isFinite(weight)||weight<0||weight>100))throw Error("Bitte eine Gewichtung von 0 bis 100 Prozent angeben.");
+
    const tests=await paged(()=>supabase.from("tests").select("id,title,test_date,test_type,status,question_count,duration_minutes,created_at").is("makeup_of",null).eq("course_id",k.course_id).eq("quarter_number",k.quarter_number).gte("test_date",from).lt("test_date",to).order("test_date").order("created_at").order("id"));
    const usable=tests.filter(t=>t.status!=="draft");
    if(!usable.length)return {html:"<p>Noch keine Tests in diesem Quartalsordner.</p>",printable:false};
@@ -172,12 +172,12 @@ export function installQuarterReports({supabase,esc,fmtDate,weekMonday,localMond
      if(op!==null)(t.test_type==="grammar"?g:v).push(op);
      return '<td class="'+(t.test_type==="grammar"?"qg":"qv")+'">'+fmt(op)+suffix+'</td>';
     }).join("");
-    const av=average(v),ag=average(g),total=weightMode==='parts'?(av===null?ag:ag===null?av:(av*weight+ag*(100-weight))/100):average(all);
+    const av=average(v),ag=average(g),total=av===null?ag:ag===null?av:(av+ag)/2;
     return '<tr><td>Schüler '+esc(st.student_number)+'</td>'+cells+'<td class="qv">'+fmtAvg(av)+'</td><td class="qg">'+fmtAvg(ag)+'</td><td class="qtotal">'+fmtAvg(total)+'</td></tr>';
    }).join("");
    const heads=usable.map(t=>'<th colspan="'+(t.test_type==="combined"?2:1)+'">'+esc(t.title||typeName(t))+'<br>'+fmtDate(t.test_date)+'</th>').join("");
    const subheads=usable.map(t=>t.test_type==="combined"?'<th class="qv">Vok.</th><th class="qg">Gram.</th>':'<th class="'+(t.test_type==="grammar"?"qg":"qv")+'">'+typeName(t)+'</th>').join("");
-   const note='<p class="qnote">Alle Werte in Oberstufenpunkten. Ø Vokabeln und Ø Grammatik aus den jeweiligen Teilnoten; Ø gesamt: '+(weightMode==="parts"?weight+" % Vokabeln / "+(100-weight)+" % Grammatik (sofern beide vorliegen)":"aus den gespeicherten Testnoten, jeder Test zählt einmal")+'. Ø-Noten in Klammern beruhen auf gerundeten Oberstufenpunkten. * = Nachschreibetest in der ursprünglichen Testspalte. Fehlende oder noch nicht abgegebene vergangene Tests zählen automatisch vorläufig mit 0 OP (Note 6); die abgegebene Leistung ersetzt die 0. Zukünftige oder heute noch nicht abgeschlossene Tests zählen nicht als fehlend. Aktive Kurskonten; ältere Abgaben ohne Konto-ID werden nach Schülernummer zugeordnet.</p>';
+   const note='<p class="qnote">Alle Werte in Oberstufenpunkten. Ø Vokabeln und Ø Grammatik aus den jeweiligen Teilnoten; Ø gesamt: 50 % Vokabeln und 50 % Grammatik; falls nur ein Bereich vorliegt, zählt dieser vorläufig allein. Ø-Noten in Klammern beruhen auf gerundeten Oberstufenpunkten. * = Nachschreibetest in der ursprünglichen Testspalte. Fehlende oder noch nicht abgegebene vergangene Tests zählen automatisch vorläufig mit 0 OP (Note 6); die abgegebene Leistung ersetzt die 0. Zukünftige oder heute noch nicht abgeschlossene Tests zählen nicht als fehlend. Aktive Kurskonten; ältere Abgaben ohne Konto-ID werden nach Schülernummer zugeordnet.</p>';
    const table='<div class="qtable"><table><thead><tr><th rowspan="2">Schüler</th>'+heads+'<th rowspan="2" class="qv">Ø Vok.</th><th rowspan="2" class="qg">Ø Gram.</th><th rowspan="2" class="qtotal">Ø Gesamt</th></tr><tr>'+subheads+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
    const queue=usable.map(t=>({test:t,missing:missing.get(t.id),active:variants.some(v=>v.makeup_of===t.id&&["open","draft"].includes(v.status))})).filter(g=>g.missing.length||g.active);
    return {html:note+table,queue,printHtml:note+table,printable:true};
