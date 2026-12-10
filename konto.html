@@ -20,7 +20,7 @@
   .avanza-home-link.is-locked{opacity:.68;pointer-events:none;cursor:default}
   @media print{.avanza-home-header{display:none!important}}
   </style>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="./student-auth.js?v=20261210-1"></script>
 <script src="./student-quarter-ui.js?v=20261209-2"></script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="¡Avanza!">
@@ -43,7 +43,7 @@
 <div class="row"><button id="loginBtn" class="primary" type="button">Mit Code anmelden</button></div>
 <div id="loginMsg" class="msg" aria-live="polite"></div>
 </div>
-<div id="accountArea" class="hidden">
+<div id="accountConnectionMsg" class="msg" aria-live="polite"></div><div id="accountArea" class="hidden">
 <div id="accountName" class="account-name"></div>
 <p class="tiny">Du bist angemeldet. Deine Lernfortschritte werden unter diesem anonymen Schülerkonto gespeichert.</p>
 <section class="test-history" aria-labelledby="testHistoryHeading"><h2 id="testHistoryHeading">Meine Tests und Noten</h2><div id="testHistoryStatus" class="test-history-status">Testergebnisse werden geladen …</div><div id="testHistory"></div></section><div id="accountQuarterTime"></div>
@@ -139,33 +139,35 @@ function renderTestResults(results,escapeHtml,dateFormatter){
   ).join("");
 }
 function continueUrl(){const params=new URLSearchParams(location.search),next=params.get("next"),code=String(params.get("code")||"").toUpperCase();if((next==="makeup-vocab"||next==="makeup-grammar")&&/^[A-Z0-9]{8}$/.test(code))return (next==="makeup-vocab"?"test.html":"grammatik-test.html")+"?code="+encodeURIComponent(code);if(next==="grammar")return "grammatik-karten.html?personalisiert=1&v=20261107-2";if(next==="report")return "lernfortschritt.html";if(next==="tests")return "uebung.html?personalisiert=1#tests";return "uebung.html?personalisiert=1"}
-async function refreshAccount(){
-  const {data}=await studentClient.auth.getSession();
-  if(!data?.session){testHistoryVersion++;testHistoryOwner=null;testHistoryResults=[];$("testHistory").innerHTML="";$("accountQuarterTime").innerHTML="";if(testHistoryRefresh){clearInterval(testHistoryRefresh);testHistoryRefresh=null;}$("loginArea").classList.remove("hidden");$("accountArea").classList.add("hidden");return}
+const refreshAccount=window.AvanzaAuth.singleFlight(async()=>{
+  const connection=$("accountConnectionMsg");
+  const unavailable=()=>{connection.textContent="Die Verbindung zum Schülerkonto ist momentan unterbrochen. Deine gespeicherte Anmeldung wird nicht gelöscht.";connection.className="msg show err";const retry=document.createElement("button");retry.type="button";retry.className="secondary";retry.textContent="Erneut versuchen";retry.addEventListener("click",()=>void refreshAccount());connection.appendChild(retry);$("loginArea").classList.add("hidden");$("accountArea").classList.add("hidden");if(testHistoryRefresh){clearInterval(testHistoryRefresh);testHistoryRefresh=null;}};
+  let session;
+  try{session=await window.AvanzaAuth.readSession(studentClient);}catch(error){unavailable();return;}
+  if(!session){connection.textContent="";connection.className="msg";testHistoryVersion++;testHistoryOwner=null;testHistoryResults=[];$("testHistory").innerHTML="";$("accountQuarterTime").innerHTML="";if(testHistoryRefresh){clearInterval(testHistoryRefresh);testHistoryRefresh=null;}$("loginArea").classList.remove("hidden");$("accountArea").classList.add("hidden");return;}
   try{
-    const me=await studentProgress({action:"me"});
+    const me=await window.AvanzaAuth.profile(studentClient,session.user.id);
+    connection.textContent="";connection.className="msg";
     $("accountName").textContent=(me.courseName||"Kurs")+" · Schüler "+me.studentNumber;
     $("continueBtn").href=continueUrl();
     $("loginArea").classList.add("hidden");$("accountArea").classList.remove("hidden");
     await loadTestHistory();
     if(testHistoryRefresh)clearInterval(testHistoryRefresh);
     testHistoryRefresh=setInterval(()=>{if(document.visibilityState==="visible")loadTestHistory()},20000);
-  }catch(error){
-    $("loginMsg").textContent=error.message;
-    $("loginArea").classList.remove("hidden");$("accountArea").classList.add("hidden");
-  }
-}
+  }catch(error){unavailable();}
+});
+window.AvanzaAuth.onReconnect(refreshAccount);
 $("loginBtn").addEventListener("click",async()=>{
   const code=String($("studentCode").value||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
   if(code.length!==12){$("loginMsg").textContent="Bitte gib den vollständigen 12-stelligen Zugangscode ein.";return}
   const btn=$("loginBtn");btn.disabled=true;btn.textContent="Anmeldung läuft …";$("loginMsg").textContent="";
   const {error}=await studentClient.auth.signInWithPassword({email:code.toLowerCase()+"@students.avanza.invalid",password:code});
   btn.disabled=false;btn.textContent="Mit Code anmelden";
-  if(error){$("loginMsg").textContent="Der Code stimmt nicht oder wurde erneuert.";return}
+  if(error){$("loginMsg").textContent=error.status===400||error.code==="invalid_credentials"?"Der Code stimmt nicht oder wurde erneuert.":"Anmeldung momentan nicht erreichbar. Bitte prüfe die Verbindung und versuche es erneut.";return}
   $("studentCode").value="";
   await refreshAccount();
 });
-$("logoutBtn").addEventListener("click",async()=>{if(testHistoryRefresh)clearInterval(testHistoryRefresh);await studentClient.auth.signOut();await refreshAccount()});
+$("logoutBtn").addEventListener("click",async()=>{if(testHistoryRefresh)clearInterval(testHistoryRefresh);await studentClient.auth.signOut({scope:"local"});await refreshAccount()});
 studentClient.auth.onAuthStateChange(()=>setTimeout(refreshAccount,0));
 refreshAccount();
 </script>
