@@ -855,7 +855,7 @@
   let testsCache = [];
   let testCourseCache = [];
   let testCourseNameCache = new Map();
-  let testQuarterFoldersCache=[],testFolderCourseCache=[],testFolderStudentCache=[],attachQuarterReport=null;
+  let testQuarterFoldersCache=[],testFolderCourseCache=[],testFolderStudentCache=[],attachQuarterReport=null,combinedPartsCache=new Map();
   let testFolderLoadReady=false;
   let submissionsCache = [];
   let testUnitsCache = [];
@@ -1784,7 +1784,7 @@
     const {data:{session}}=await supabase.auth.getSession();
     if(!session){
       currentView=null;
-      testsCache=[];submissionsCache=[];testQuarterFoldersCache=[];testFolderCourseCache=[];testFolderStudentCache=[];testCourseNameCache=new Map();testFolderLoadReady=false;toggleNewTestFolder(false);renderTests();renderStudents();
+      testsCache=[];submissionsCache=[];testQuarterFoldersCache=[];testFolderCourseCache=[];testFolderStudentCache=[];combinedPartsCache=new Map();testCourseNameCache=new Map();testFolderLoadReady=false;toggleNewTestFolder(false);renderTests();renderStudents();
       $("appIntro").classList.remove("hidden");
       teacherMotivationUserId=null;
       setTeacherMotivationModes([]);
@@ -2484,6 +2484,16 @@
     catch(e){showMsg($("testFolderMsg"),e.code==="23505"?"Dieser Quartalsordner ist bereits vorhanden.":(e.message||"Ordner konnte nicht angelegt werden."),"err");}finally{updateNewTestFolderOptions()}
   });
 
+  async function loadCombinedDashboardParts(){
+    combinedPartsCache=new Map();
+    const combinedIds=new Set(testsCache.filter(t=>t.test_type==="combined").map(t=>t.id)),submitted=submissionsCache.filter(s=>combinedIds.has(s.test_id)&&s.status==="submitted");
+    if(!submitted.length)return;
+    async function read(ids,make){const out=[];for(let i=0;i<ids.length;i+=75){for(let offset=0;;offset+=500){const {data,error}=await make(ids.slice(i,i+75)).range(offset,offset+499);if(error)throw error;out.push(...(data||[]));if(!data||data.length<500)break;}}return out;}
+    try{const [questions,answers]=await Promise.all([read([...combinedIds],ids=>supabase.from("test_questions").select("id,test_id,question_meta,accepted_answers_snapshot").in("test_id",ids).order("id")),read(submitted.map(s=>s.id),ids=>supabase.from("answers").select("id,submission_id,question_id,auto_points,teacher_points").in("submission_id",ids).order("id"))]);
+      const scale=p=>[95,90,85,80,75,70,65,60,55,50,45,39,33,27,20].filter(x=>p>=x).length;
+      for(const s of submitted){const totals={vocab:[0,0],grammar:[0,0]},byQ=new Map(answers.filter(a=>a.submission_id===s.id).map(a=>[String(a.question_id),Number(a.teacher_points??a.auto_points??0)]));for(const q of questions.filter(q=>q.test_id===s.test_id)){const k=q.question_meta?.kind==="vocab"?"vocab":"grammar";totals[k][0]+=byQ.get(String(q.id))||0;totals[k][1]+=k==="vocab"?1:Math.max(1,q.accepted_answers_snapshot?.length||0);}if(totals.vocab[1]&&totals.grammar[1])combinedPartsCache.set(s.id,Object.fromEntries(Object.entries(totals).map(([k,[p,m]])=>[k,scale(Math.round(p/m*1000)/10)])));}
+    }catch(error){console.warn("Teilnoten konnten nicht geladen werden",error);}
+  }
   async function loadDashboard(){
     hideMsg($("testsMsg"));hideMsg($("studentsMsg"));
     const dashboardMsg=()=>$(currentView==="students"?"studentsMsg":"testsMsg");
@@ -2520,6 +2530,7 @@
     if(subErr){showMsg(dashboardMsg(),"Ergebnisse konnten nicht geladen werden.","err");return}
     submissionsCache=subs||[];
     testUnitsCache=tuErr?[]:(tus||[]);
+    await loadCombinedDashboardParts();
     renderTests();
     renderStudents();
   }
@@ -3127,9 +3138,11 @@ const html="<!doctype html><html lang='de'><head><meta charset='utf-8'><title>Ko
         if(student.enrolled)for(const t of tests){if(!t.makeup_of&&t.status!=="draft"&&t.test_date&&(t.test_date<today||(t.test_date===today&&t.status==="closed"))&&(!student.joined||student.joined<=t.test_date)&&!rowsByOriginal.has(t.id))rowsByOriginal.set(t.id,{test_id:t.id,provisionalZero:true,percent:0,upper_school_points:0,grade_text:"6 (vorläufig)"});}
         const rows=[...rowsByOriginal.values()].sort((a,b)=>String(byId.get(b.test_id)?.test_date||"").localeCompare(String(byId.get(a.test_id)?.test_date||"")));
         const avg=rows.length?rows.reduce((a,s)=>a+n(s.percent),0)/rows.length:null;
-        const avgOp=rows.length?rows.reduce((a,s)=>a+n(s.upper_school_points),0)/rows.length:null;
+        const vocab=[],grammar=[];let incompleteParts=false;
+        for(const s of rows){const t=byId.get(s.test_id);if(t?.test_type==="combined"){const p=s.provisionalZero?{vocab:0,grammar:0}:combinedPartsCache.get(s.id);if(p){vocab.push(p.vocab);grammar.push(p.grammar);}else incompleteParts=true;}else if(s.upper_school_points!=null)(t?.test_type==="grammar"?grammar:vocab).push(Number(s.upper_school_points));}
+        const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,av=mean(vocab),ag=mean(grammar),avgOp=incompleteParts?null:av===null?ag:ag===null?av:(av+ag)/2;
         const box=document.createElement("details");box.className="student-group";
-        box.innerHTML='<summary style="cursor:pointer"><strong>Schüler '+esc(student.number)+'</strong> <span class="tiny">· '+rows.length+' Test'+(rows.length===1?"":"s")+'</span>'+(avg===null?'':'<div class="badges"><span class="badge">Ø '+avg.toFixed(1)+' %</span><span class="badge">Ø '+avgOp.toFixed(1)+' OP</span></div>')+'</summary>'+
+        box.innerHTML='<summary style="cursor:pointer"><strong>Schüler '+esc(student.number)+'</strong> <span class="tiny">· '+rows.length+' Test'+(rows.length===1?"":"s")+'</span>'+(avg===null?'':'<div class="badges"><span class="badge">Ø Rohpunkte '+avg.toFixed(1)+' %</span><span class="badge">'+(avgOp===null?'Quartals-OP siehe Testnotenübersicht':'Ø Quartal '+avgOp.toFixed(1)+' OP')+'</span></div>')+'</summary>'+
         (rows.length?'<div style="overflow-x:auto"><table><thead><tr><th>Test</th><th>Datum</th><th>Punkte</th><th>%</th><th>Note</th><th>OP</th></tr></thead><tbody>'+
         rows.map(s=>{const t=byId.get(s.test_id);if(s.provisionalZero)return '<tr><td>'+esc(t?.title||"Test")+' · Nachschreiben offen</td><td>'+fmtDate(t?.test_date)+'</td><td>—</td><td>0 %</td><td>6 (vorläufig)</td><td><strong>0</strong></td></tr>';return '<tr><td>'+esc(t?.title||"Vokabeltest")+(t?.makeup_of?" (nachgeschrieben)":"")+'</td><td>'+fmtDate(t?.makeup_date||t?.test_date)+'</td><td>'+n(s.raw_points)+' / '+n(s.max_points)+'</td><td>'+n(s.percent).toFixed(1)+' %</td><td>'+esc(s.grade_text||"—")+'</td><td><strong>'+n(s.upper_school_points)+'</strong></td></tr>';}).join("")+
         '</tbody></table></div>':'<p class="tiny">Noch keine abgegebenen Tests in diesem Quartal.</p>');
@@ -3479,7 +3492,7 @@ const html="<!doctype html><html lang='de'><head><meta charset='utf-8'><title>Ko
     setTimeout(()=>$("copyNewLinkBtn").textContent="Link kopieren",1300);
   });
 
-  import("./quarter-reports.js?v=20261209-7").then(({installQuarterReports})=>{const api=installQuarterReports({supabase,esc,fmtDate,weekMonday,localMonday,edgeErrorMessage});attachQuarterReport=api.attachTestQuarterReport;renderTests();renderStudents();}).catch(error=>console.error("Quartalsauswertungen konnten nicht geladen werden",error));
+  import("./quarter-reports.js?v=20261210-1").then(({installQuarterReports})=>{const api=installQuarterReports({supabase,esc,fmtDate,weekMonday,localMonday,edgeErrorMessage});attachQuarterReport=api.attachTestQuarterReport;renderTests();renderStudents();}).catch(error=>console.error("Quartalsauswertungen konnten nicht geladen werden",error));
   supabase.auth.onAuthStateChange(()=>setTimeout(refreshUI,0));
   refreshUI();
 </script>
