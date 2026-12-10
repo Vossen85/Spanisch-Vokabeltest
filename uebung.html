@@ -681,7 +681,7 @@
   </section>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="./student-auth.js?v=20261210-1"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="./student-quarter-ui.js?v=20261209-2"></script>
 <script>
@@ -1122,30 +1122,32 @@
     renderWeeklyPlanner();
     await loadWeeklyPlanner();
   });
-  async function refreshStudentAccount(){
-    const {data}=await studentClient.auth.getSession();
-    if(!data?.session){studentAccountProfile=null;$("studentLoggedIn").classList.add("hidden");$("guestAccountLink").classList.remove("hidden");void loadWeeklyPlanner();if(PERSONALIZED_MODE)location.replace("konto.html?v=20261107-2");return}
+  const refreshStudentAccount=window.AvanzaAuth.singleFlight(async()=>{
+    const el=$,msg=el("studentAccountMsg");
+    let session;
+    try{session=await window.AvanzaAuth.readSession(studentClient);}
+    catch(error){studentAccountProfile=null;el("studentLoggedIn").classList.add("hidden");el("guestAccountLink").classList.add("hidden");msg.textContent="Verbindung zum Schülerkonto unterbrochen. Deine Anmeldung wird beim nächsten Verbindungsaufbau erneut geprüft.";msg.className="msg show err";return;}
+    if(!session){studentAccountProfile=null;el("studentLoggedIn").classList.add("hidden");el("guestAccountLink").classList.remove("hidden");void loadWeeklyPlanner();if(PERSONALIZED_MODE){msg.textContent="Auf diesem Gerät ist keine gültige Anmeldung gespeichert. Bitte melde dich erneut an.";msg.className="msg show err";const link=document.createElement("a");link.href="konto.html?v=20261210-1";link.textContent=" Mit Schülercode anmelden";msg.appendChild(link);}return;}
     try{
-      const me=await studentProgress({action:"me"});
+      const me=await window.AvanzaAuth.profile(studentClient,session.user.id);
       studentAccountProfile=me;PERSONALIZED_MODE=true;
-      $("studentAccountName").textContent=(me.courseName||"Kurs")+" · Schüler "+me.studentNumber;
-      const weekly=me.weeklyAssignment,notice=$("weeklyAssignmentNotice");
+      el("studentAccountName").textContent=(me.courseName||"Kurs")+" · Schüler "+me.studentNumber;
+      el("studentLoggedIn").classList.remove("hidden");el("guestAccountLink").classList.add("hidden");
+      msg.textContent="";msg.className="msg";
+      const weekly=me.weeklyAssignment,notice=el("weeklyAssignmentNotice");
       notice.innerHTML=weekly?'<strong>Wochenziel:</strong> '+Number(weekly.required_minutes||0)+' Minuten'+(weekly.topic_notes?'<br>Themen: '+htmlSafe(weekly.topic_notes):''):'Für diese Woche ist kein Wochenziel eingetragen.';
-      $("studentLoggedIn").classList.remove("hidden");$("guestAccountLink").classList.add("hidden");
-      $("studentAccountMsg").className="msg";
-      void loadWeeklyPlanner();
-      if(!$("testsChoiceCard").classList.contains("hidden"))loadStudentTestHistory();
+      void loadWeeklyPlanner();if(!el("testsChoiceCard").classList.contains("hidden"))void loadStudentTestHistory();
     }catch(error){
-      studentAccountProfile=null;
-      void loadWeeklyPlanner();
-      $("studentAccountMsg").textContent=error.message;$("studentAccountMsg").className="msg show err";
-      if(PERSONALIZED_MODE)location.replace("konto.html?v=20261107-2");else $("guestAccountLink").classList.remove("hidden");
+      studentAccountProfile=null;el("studentLoggedIn").classList.add("hidden");el("guestAccountLink").classList.add("hidden");
+      msg.textContent="Dein Schülerkonto ist momentan nicht erreichbar. Deine Anmeldung wurde nicht gelöscht. Bitte prüfe die Verbindung.";msg.className="msg show err";
+      const retry=document.createElement("button");retry.type="button";retry.className="secondary";retry.textContent="Erneut versuchen";retry.addEventListener("click",()=>void refreshStudentAccount());msg.appendChild(retry);
     }
-  }
-  $("studentLogoutBtn").addEventListener("click",async()=>{
-    await studentClient.auth.signOut();studentAccountProfile=null;location.href="konto.html?v=20261107-2";
   });
-  studentClient.auth.onAuthStateChange(()=>setTimeout(async()=>{await refreshStudentAccount();if(!$("testsChoiceCard").classList.contains("hidden"))loadStudentTestHistory()},0));
+  window.AvanzaAuth.onReconnect(refreshStudentAccount);
+    $("studentLogoutBtn").addEventListener("click",async()=>{
+    await studentClient.auth.signOut({scope:"local"});studentAccountProfile=null;location.href="konto.html?v=20261107-2";
+  });
+  studentClient.auth.onAuthStateChange(()=>setTimeout(()=>void refreshStudentAccount(),0));
 
   function showMsg(el,msg,type="info"){el.textContent=msg;el.className="msg show "+type}
   function hideMsg(el){el.className="msg"}
