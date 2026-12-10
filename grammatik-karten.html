@@ -49,7 +49,7 @@
 .grammar-quick-actions .bad{background:#dc2626;color:#fff}
 #quickGrammarOptions .actions{gap:16px}#quickGrammarOptions label{display:inline-flex;align-items:center;gap:7px}
 @media(max-width:650px){.grammar-quick-stack>.grammar-quick-card{min-height:220px}.grammar-quick-actions button{font-size:1rem}}
-</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>  <meta name="apple-mobile-web-app-capable" content="yes">
+</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="./student-auth.js?v=20261210-1"></script>  <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="¡Avanza!">
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="manifest" href="./schueler.webmanifest">
@@ -139,13 +139,27 @@ document.addEventListener("visibilitychange",()=>{
   else if(activityContext){noteActivity();void startTrackedActivity(activityContext.activityType,activityContext.mode,activityContext.groupKey)}
 });
 window.addEventListener("pagehide",()=>{void stopTrackedActivity()});
-async function refreshStudentAccount(){
-  const {data}=await studentClient.auth.getSession();
-  if(!data?.session){studentAccountProfile=null;document.getElementById("studentLoggedIn").classList.add("hidden");document.getElementById("guestAccountLink").classList.remove("hidden");if(PERSONALIZED_MODE)location.replace("konto.html?next=grammar");return}
-  try{const me=await studentProgress({action:"me"});studentAccountProfile=me;PERSONALIZED_MODE=true;document.getElementById("studentAccountName").textContent=(me.courseName||"Kurs")+" · Schüler "+me.studentNumber;document.getElementById("studentLoggedIn").classList.remove("hidden");document.getElementById("guestAccountLink").classList.add("hidden");document.getElementById("studentAccountMsg").textContent=""}
-  catch(error){studentAccountProfile=null;document.getElementById("studentAccountMsg").textContent=error.message;if(PERSONALIZED_MODE)location.replace("konto.html?next=grammar");else document.getElementById("guestAccountLink").classList.remove("hidden")}
-}
-document.getElementById("studentLogoutBtn").addEventListener("click",async()=>{await studentClient.auth.signOut();studentAccountProfile=null;location.href="konto.html?next=grammar"});
+const refreshStudentAccount=window.AvanzaAuth.singleFlight(async()=>{
+    const el=document.getElementById.bind(document),msg=el("studentAccountMsg");
+    let session;
+    try{session=await window.AvanzaAuth.readSession(studentClient);}
+    catch(error){studentAccountProfile=null;el("studentLoggedIn").classList.add("hidden");el("guestAccountLink").classList.add("hidden");msg.textContent="Verbindung zum Schülerkonto unterbrochen. Deine Anmeldung wird beim nächsten Verbindungsaufbau erneut geprüft.";msg.className="msg show err";return;}
+    if(!session){studentAccountProfile=null;el("studentLoggedIn").classList.add("hidden");el("guestAccountLink").classList.remove("hidden");if(PERSONALIZED_MODE){msg.textContent="Auf diesem Gerät ist keine gültige Anmeldung gespeichert. Bitte melde dich erneut an.";msg.className="msg show err";const link=document.createElement("a");link.href="konto.html?next=grammar&v=20261210-1";link.textContent=" Mit Schülercode anmelden";msg.appendChild(link);}return;}
+    try{
+      const me=await window.AvanzaAuth.profile(studentClient,session.user.id);
+      studentAccountProfile=me;PERSONALIZED_MODE=true;
+      el("studentAccountName").textContent=(me.courseName||"Kurs")+" · Schüler "+me.studentNumber;
+      el("studentLoggedIn").classList.remove("hidden");el("guestAccountLink").classList.add("hidden");
+      msg.textContent="";msg.className="msg";
+      
+    }catch(error){
+      studentAccountProfile=null;el("studentLoggedIn").classList.add("hidden");el("guestAccountLink").classList.add("hidden");
+      msg.textContent="Dein Schülerkonto ist momentan nicht erreichbar. Deine Anmeldung wurde nicht gelöscht. Bitte prüfe die Verbindung.";msg.className="msg show err";
+      const retry=document.createElement("button");retry.type="button";retry.className="secondary";retry.textContent="Erneut versuchen";retry.addEventListener("click",()=>void refreshStudentAccount());msg.appendChild(retry);
+    }
+  });
+  window.AvanzaAuth.onReconnect(refreshStudentAccount);
+  document.getElementById("studentLogoutBtn").addEventListener("click",async()=>{await studentClient.auth.signOut({scope:"local"});studentAccountProfile=null;location.href="konto.html?next=grammar"});
 studentClient.auth.onAuthStateChange(()=>setTimeout(refreshStudentAccount,0));
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
 const PERSONS=["yo","tú","él / ella / usted","nosotros / nosotras","vosotros / vosotras","ellos / ellas / ustedes"];
