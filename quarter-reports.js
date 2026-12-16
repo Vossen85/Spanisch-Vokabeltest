@@ -23,7 +23,7 @@ function renderMakeupQueue({host,groups,edge,esc,fmtDate,today,reload}){
  const msg=e=>String(e?.message||e||"Unbekannter Fehler");
  const name=t=>t.title||"Test";
  const kind=t=>t.test_type==="grammar"?"Grammatik":t.test_type==="combined"?"Gemischt":"Vokabeln";
- groupList.innerHTML=groups.map(g=>'<div class="qopen"><label><input class="qmchoose" type="checkbox" value="'+esc(g.test.id)+'" checked><strong>'+esc(name(g.test))+' · '+kind(g.test)+'</strong> · '+g.test.duration_minutes+' Min.</label><div class="qnote">Offen: '+(g.missing.map(s=>esc(s.number)).join(", ")||"—")+(g.active?' · Vorbereitete oder offene Version vorhanden':'')+'</div>'+(g.missing.length?'<p class="qnote">Fehlende Tests zählen bis zum Nachschreiben automatisch mit 0 OP (vorläufige Note 6).</p>':'')+'</div>').join("");
+ groupList.innerHTML=groups.filter(g=>g.missing.length||g.active).map(g=>'<div class="qopen"><label><input class="qmchoose" type="checkbox" value="'+esc(g.test.id)+'" checked><strong>'+esc(name(g.test))+' · '+kind(g.test)+'</strong> · '+g.test.duration_minutes+' Min.</label><div class="qnote">Offen: '+(g.missing.map(s=>esc(s.number)).join(", ")||"—")+(g.active?' · Vorbereitete oder offene Version vorhanden':'')+'</div>'+(g.missing.length?'<p class="qnote">Fehlende Tests zählen bis zum Nachschreiben automatisch mit 0 OP (vorläufige Note 6).</p>':'')+'</div>').join("");
  function setBusy(v){busy=v;wrap.querySelectorAll(".qmprepare,.qmcreate,.qmclose,.qmrefresh,.qmloadsaved").forEach(b=>b.disabled=v)}
  find(".qmprepare").addEventListener("click",async()=>{
   if(busy)return;const chosen=[...groupList.querySelectorAll(".qmchoose:checked")].map(x=>x.value);
@@ -98,7 +98,7 @@ function renderMakeupQueue({host,groups,edge,esc,fmtDate,today,reload}){
    byDate.get(v.makeup_date).set(v.id,{originalId,id:v.id});
  }
  for(const g of groups)for(const v of (g.variants||[]))addSavedVersion(g.test.id,v);
- function registerCreatedVersions(){for(const x of queue)if(x.version)addSavedVersion(x.id,x.version);drawSavedDates();}
+ function registerCreatedVersions(){for(const x of queue)if(x.version){addSavedVersion(x.id,x.version);const item=datePanels.get(x.version.makeup_date);if(item){item.loaded=false;if(item.details.open)void item.load();}}drawSavedDates();}
  function drawSavedDates(){
    for(const day of [...byDate.keys()].sort((a,b)=>b.localeCompare(a))){
      const entries=byDate.get(day);let item=datePanels.get(day);
