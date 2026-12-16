@@ -10,18 +10,18 @@ function combinedPoints(questions,answers){const byId=new Map(answers.map(a=>[St
 
 function renderMakeupQueue({host,groups,edge,esc,fmtDate,today,reload}){
  const wrap=document.createElement("section");wrap.className="qmakeup";
- const st=document.createElement("style");st.textContent=".qmakeup{margin-top:24px}.qmakeup .qopen label{display:block;font-weight:normal}.qmakeup .qopen input[type=checkbox]{width:auto;margin:0 6px 0 0}.qmakeup .qtopics{max-height:240px;overflow:auto;padding:8px}.qmakeup .qtopics label{margin:4px 0}.qmakeup .qstage{text-align:center;border:2px solid #d7459a;border-radius:14px;padding:15px;margin-top:12px}.qmakeup .qstage h3{margin:6px 0;font-size:24px}.qmakeup .qcode{display:flex;justify-content:center;margin:15px auto;max-width:100%;overflow:auto}.qmakeup .qcode img,.qmakeup .qcode canvas{max-width:100%;height:auto}.qmakeup .qstage{overflow-wrap:anywhere}.qmakeup .qstage .qactions{justify-content:center}.qmakeup .qsmallbutton{padding:5px 8px;font-size:12px;margin:3px}.qmakeup .qstatus{color:#8e285e}.qmakeup .qstage:fullscreen{background:#fff;overflow:auto;padding:25px;display:flex;flex-direction:column;justify-content:center}.qmakeup input[type=date]{max-width:220px}";
+ const st=document.createElement("style");st.textContent=".qmakeup{margin-top:24px}.qmakeup .qopen label{display:block;font-weight:normal}.qmakeup .qopen input[type=checkbox]{width:auto;margin:0 6px 0 0}.qmakeup .qtopics{max-height:240px;overflow:auto;padding:8px}.qmakeup .qtopics label{margin:4px 0}.qmakeup .qstage{text-align:center;border:2px solid #d7459a;border-radius:14px;padding:15px;margin-top:12px}.qmakeup .qstage h3{margin:6px 0;font-size:24px}.qmakeup .qcode{display:flex;justify-content:center;margin:15px auto;max-width:100%;overflow:auto}.qmakeup .qcode img,.qmakeup .qcode canvas{max-width:100%;height:auto}.qmakeup .qstage{overflow-wrap:anywhere}.qmakeup .qstage .qactions{justify-content:center}.qmakeup .qsmallbutton{padding:5px 8px;font-size:12px;margin:3px}.qmakeup .qstatus{color:#8e285e}.qmakeup .qstage:fullscreen{background:#fff;color:#222;overflow:auto;padding:18px}.qmakeup .qmgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;align-items:start}.qmakeup .qmcard{min-width:0;border:1px solid #d7459a;border-radius:12px;padding:12px;text-align:center}.qmakeup .qmcard h4{margin:0 0 6px;font-size:19px}.qmakeup .qmcard .qcode{background:white;padding:8px;width:fit-content;margin:10px auto}.qmakeup .qmcard .qactions{justify-content:center}.qmakeup .qmstage{min-width:0}.qmakeup .qstage:fullscreen .qmgrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}.qmakeup input[type=date]{max-width:220px}";
  wrap.append(st);host.append(wrap);
  const body=document.createElement("div");wrap.append(body);
  if(!groups.length){body.innerHTML='<p class="qnote">Keine offenen Nachschreibetests bei vergangenen Tests erkannt.</p>';return}
  body.innerHTML='<h3>Nachschreibetermin organisieren</h3><p class="qnote">Wähle die Tests. Die App fasst alle zugehörigen Schüler automatisch zusammen. Pro Test wird ein gemeinsamer QR-Code erstellt.</p><label>Termin <input type="date" class="qmdate" value="'+today()+'"></label><div class="qmgroups"></div><div class="qactions"><button type="button" class="primary qmprepare">Nachschreibetermin vorbereiten</button></div><div class="qstatus qmstatus" role="status"></div><div class="qmplan"></div><div class="qmstage"></div>';
  const find=s=>body.querySelector(s),status=find(".qmstatus"),plan=find(".qmplan"),stage=find(".qmstage"),date=find(".qmdate"),groupList=find(".qmgroups");
- let queue=[],position=0,busy=false;
+ let queue=[],busy=false;
  const msg=e=>String(e?.message||e||"Unbekannter Fehler");
  const name=t=>t.title||"Test";
  const kind=t=>t.test_type==="grammar"?"Grammatik":t.test_type==="combined"?"Gemischt":"Vokabeln";
  groupList.innerHTML=groups.map(g=>'<div class="qopen"><label><input class="qmchoose" type="checkbox" value="'+esc(g.test.id)+'" checked><strong>'+esc(name(g.test))+' · '+kind(g.test)+'</strong> · '+g.test.duration_minutes+' Min.</label><div class="qnote">Offen: '+(g.missing.map(s=>esc(s.number)).join(", ")||"—")+(g.active?' · Vorbereitete oder offene Version vorhanden':'')+'</div>'+(g.missing.length?'<p class="qnote">Fehlende Tests zählen bis zum Nachschreiben automatisch mit 0 OP (vorläufige Note 6).</p>':'')+'</div>').join("");
- function setBusy(v){busy=v;body.querySelectorAll(".qmprepare,.qmcreate,.qmstart,.qmclose,.qmnext,.qmprev,.qmrefresh").forEach(b=>b.disabled=v)}
+ function setBusy(v){busy=v;body.querySelectorAll(".qmprepare,.qmcreate,.qmstart,.qmclose,.qmrefresh,.qmstartall").forEach(b=>b.disabled=v)}
  find(".qmprepare").addEventListener("click",async()=>{
   if(busy)return;const chosen=[...groupList.querySelectorAll(".qmchoose:checked")].map(x=>x.value);
   if(!chosen.length||!date.value){status.textContent="Bitte Termin und mindestens einen Test auswählen.";return}
@@ -39,6 +39,7 @@ function renderMakeupQueue({host,groups,edge,esc,fmtDate,today,reload}){
    }).join("")+'<div class="qactions"><button type="button" class="primary qmcreate">Nachschreibeversionen erstellen / übernehmen</button></div>';
    status.textContent="Die ursprünglichen Lernbereiche und Testdauer bleiben erhalten; die Aufgaben werden neu zusammengestellt.";
    find(".qmcreate").addEventListener("click",createAll);
+   if(queue.some(x=>x.version))renderStage();
   }catch(e){status.textContent=msg(e)}finally{setBusy(false)}
  });
  async function createAll(){
@@ -56,26 +57,42 @@ function renderMakeupQueue({host,groups,edge,esc,fmtDate,today,reload}){
    }
    if(!queue.some(x=>x.version)){status.textContent="Es konnte keine neue Version erstellt werden. Beachte die Hinweise bei den Tests.";return}
    status.textContent=queue.some(x=>!x.version)?"Einige Tests konnten nicht vorbereitet werden. Die erfolgreichen Versionen sind bereit.":"Alle Nachschreibeversionen sind vorbereitet.";
-   position=queue.findIndex(x=>x.version);renderStage();
+   renderStage();
   }finally{setBusy(false)}
  }
  async function refreshVersion(x){const d=await edge("makeup-tests",{action:"prepare",originalId:x.id});x.d=d;const v=d.variants.find(v=>v.id===x.version.id);if(!v)throw Error("Nachschreibeversion nicht mehr vorhanden.");x.version=v}
  function renderStage(){
-  const x=queue[position];if(!x?.version){stage.innerHTML="";return}
-  const v=x.version,open=v.status==="open",closed=v.status==="closed",url=new URL(x.d.original.testType==="vocab"?"test.html":"grammatik-test.html",window.location.href);url.searchParams.set("code",v.public_code);
-  const completed=v.students.filter(s=>s.status==="submitted").length;
-  const before=queue.slice(0,position).some(x=>x.version),after=queue.slice(position+1).some(x=>x.version);
-  stage.innerHTML='<div class="qstage"><p class="qnote">Nachschreibetermin · Test '+(queue.slice(0,position+1).filter(x=>x.version).length)+' von '+queue.filter(x=>x.version).length+'</p><h3>'+esc(x.d.original.title||"Test")+'</h3><p><strong>'+x.d.original.durationMinutes+' Minuten</strong> · '+(closed?"Beendet":open?"Freigegeben":"Noch nicht freigegeben")+'</p><p>Schülernummern: <strong>'+v.students.map(s=>esc(s.number)).join(", ")+'</strong></p><div class="qcode"></div>'+(closed?'<p class="qnote">Dieser Test ist beendet.</p>':open?'<p class="qnote">Alle eingeteilten Schüler scannen denselben Code und melden sich mit ihrem eigenen Konto an.</p><p><a target="_blank" rel="noopener" href="'+esc(url.href)+'">Testlink öffnen</a></p>':'<p class="qnote">QR-Code zur Vorbereitung – du kannst ihn bereits speichern oder anzeigen. Die Schüler können erst nach „Test freigeben“ beginnen.</p>')+'<div class="qnote">'+completed+' / '+v.students.length+' abgegeben · '+v.students.map(s=>esc(s.number)+": "+(s.status==="submitted"?"abgegeben":s.status==="in_progress"?"begonnen":"offen")).join(" · ")+'</div><div class="qactions">'+(!closed&&!open?'<button class="primary qmstart" type="button">Test freigeben</button>':'')+(open?'<button class="secondary qmclose" type="button">Test beenden</button>':'')+'<button class="secondary qmrefresh" type="button">Status aktualisieren</button><button type="button" class="secondary qmfull">Vollbild</button>'+(before?'<button type="button" class="secondary qmprev">Vorheriger Test</button>':'')+(after?'<button type="button" class="primary qmnext">Nächster Test</button>':'')+'</div><div class="qstatus qmstagestatus" role="status"></div></div>';
-  if(!closed){const QR=window.QRCode;if(QR)new QR(stage.querySelector(".qcode"),{text:url.href,width:240,height:240,correctLevel:QR.CorrectLevel.M});else stage.querySelector(".qcode").textContent=url.href}
-  const stageStatus=stage.querySelector(".qmstagestatus");
-  const button=(selector,fn)=>stage.querySelector(selector)?.addEventListener("click",async()=>{if(busy)return;setBusy(true);try{await fn()}catch(e){stageStatus.textContent=msg(e)}finally{setBusy(false)}});
-  button(".qmstart",async()=>{await edge("makeup-tests",{action:"open",testId:v.id});await refreshVersion(x);renderStage()});
-  button(".qmclose",async()=>{if(v.students.some(s=>s.status==="in_progress")&&!confirm("Einige Schüler haben noch nicht abgegeben. Den QR-Code trotzdem schließen? Begonnene Tests laufen bis zur eigenen Frist weiter."))return;await edge("makeup-tests",{action:"close",testId:v.id});await refreshVersion(x);renderStage()});
-  button(".qmrefresh",async()=>{await refreshVersion(x);renderStage()});
-  async function move(delta){if(v.status==="open"){await refreshVersion(x);if(x.version.students.some(s=>s.status==="in_progress")&&!confirm("Einige Schüler haben noch nicht abgegeben. Trotzdem zum nächsten Test wechseln?"))return;await edge("makeup-tests",{action:"close",testId:v.id});await refreshVersion(x)}do{position+=delta}while(!queue[position]?.version);await refreshVersion(queue[position]);renderStage()}
-  button(".qmnext",()=>move(1));button(".qmprev",()=>move(-1));
-  stage.querySelector(".qmfull")?.addEventListener("click",()=>{const el=stage.querySelector(".qstage");if(document.fullscreenElement)document.exitFullscreen?.();else el.requestFullscreen?.()});
+  const ready=queue.filter(x=>x.version);
+  if(!ready.length){stage.innerHTML="";return}
+  // Keep the fullscreen container intact when refreshing its contents.
+  let panel=stage.querySelector(".qstage");
+  if(!panel){panel=document.createElement("div");panel.className="qstage";stage.replaceChildren(panel)}
+  const drafts=ready.filter(x=>x.version.status==="draft").length;
+  panel.innerHTML='<h3>Alle QR-Codes für den Nachschreibetermin</h3><p class="qnote">'+ready.length+' Tests · Schüler können unterschiedliche Tests gleichzeitig schreiben. Jeder Test hat seine eigene Bearbeitungszeit.</p><div class="qactions">'+(drafts?'<button type="button" class="primary qmstartall">Alle vorbereiteten Tests freigeben</button>':'')+'<button type="button" class="secondary qmrefresh">Status aller Tests aktualisieren</button><button type="button" class="secondary qmfull">Vollbild / verlassen</button></div><p class="qnote">QR-Codes sind bereits vor der Freigabe sichtbar. Erst freigeben, wenn die Schüler beginnen dürfen.</p><div class="qstatus qmstagestatus" role="status"></div><div class="qmgrid">'+ready.map((x,i)=>{
+    const v=x.version,open=v.status==="open",closed=v.status==="closed",completed=v.students.filter(s=>s.status==="submitted").length;
+    return '<div class="qmcard" data-qmindex="'+i+'"><h4>'+esc(x.d.original.title||"Test")+'</h4><p><strong>'+x.d.original.durationMinutes+' Minuten</strong> · '+(closed?"Beendet":open?"Freigegeben":"Noch nicht freigegeben")+'</p><p>Schüler: <strong>'+v.students.map(s=>s.number).sort((a,b)=>String(a).localeCompare(String(b),"de",{numeric:true})).map(esc).join(", ")+'</strong></p><div class="qcode"></div><p class="qnote">'+completed+' / '+v.students.length+' abgegeben</p><p class="qnote">'+v.students.map(s=>esc(s.number)+": "+(s.status==="submitted"?"abgegeben":s.status==="in_progress"?"begonnen":"offen")).join(" · ")+'</p><div class="qactions">'+(!closed&&!open?'<button class="primary qmstart" type="button">Freigeben</button>':'')+(open?'<button class="secondary qmclose" type="button">Diesen Test beenden</button>':'')+'</div></div>';
+  }).join("")+'</div>';
+  const run=async fn=>{if(busy)return;setBusy(true);try{await fn();renderStage()}catch(e){const notice=panel.querySelector(".qmstagestatus");if(notice)notice.textContent=msg(e)}finally{setBusy(false)}};
+  const action=async(x,what)=>{await edge("makeup-tests",{action:what,testId:x.version.id});x.version.status=what==="open"?"open":"closed";};
+  ready.forEach((x,i)=>{
+    const card=panel.querySelector('[data-qmindex="'+i+'"]'),v=x.version;
+    if(v.status!=="closed"){
+      const url=new URL(x.d.original.testType==="vocab"?"test.html":"grammatik-test.html",window.location.href);url.searchParams.set("code",v.public_code);
+      const qr=card.querySelector(".qcode"),QR=window.QRCode;
+      if(QR)new QR(qr,{text:url.href,width:210,height:210,correctLevel:QR.CorrectLevel.M});
+      else{const link=document.createElement("a");link.href=url.href;link.textContent="Testlink";qr.appendChild(link);}
+    }
+    card.querySelector(".qmstart")?.addEventListener("click",()=>void run(()=>action(x,"open")));
+    card.querySelector(".qmclose")?.addEventListener("click",()=>void run(async()=>{await refreshVersion(x);if(x.version.students.some(s=>s.status==="in_progress")&&!confirm("Einige Schüler haben noch nicht abgegeben. Diesen Test trotzdem schließen?"))return;await action(x,"close")}));
+  });
+  panel.querySelector(".qmstartall")?.addEventListener("click",()=>{if(busy||!confirm("Alle vorbereiteten Tests jetzt für die eingeteilten Schüler freigeben?"))return;void run(async()=>{
+    const failed=[];for(const x of ready.filter(x=>x.version.status==="draft")){try{await action(x,"open")}catch(e){failed.push((x.d.original.title||"Test")+": "+msg(e))}}
+    if(failed.length){renderStage();throw Error(failed.join(" / "))}
+  })});
+  panel.querySelector(".qmrefresh")?.addEventListener("click",()=>void run(async()=>{const failed=[];for(const x of ready){try{await refreshVersion(x)}catch(e){failed.push((x.d.original.title||"Test")+": "+msg(e))}}if(failed.length){renderStage();throw Error(failed.join(" / "))}}));
+  panel.querySelector(".qmfull")?.addEventListener("click",()=>{if(document.fullscreenElement)document.exitFullscreen?.();else if(panel.requestFullscreen)panel.requestFullscreen().catch(()=>{panel.querySelector(".qmstagestatus").textContent="Vollbild wird vom Browser nicht unterstützt. Nutze die normale QR-Übersicht."});else panel.scrollIntoView?.({block:"start"})});
  }
+
 }
 
 export function installQuarterReports({supabase,esc,fmtDate,weekMonday,localMonday,edgeErrorMessage}){
