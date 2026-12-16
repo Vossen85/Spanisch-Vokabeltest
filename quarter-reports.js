@@ -10,18 +10,21 @@ function combinedPoints(questions,answers){const byId=new Map(answers.map(a=>[St
 
 function renderMakeupQueue({host,groups,edge,esc,fmtDate,today,reload}){
  const wrap=document.createElement("section");wrap.className="qmakeup";
- const st=document.createElement("style");st.textContent=".qmakeup{margin-top:24px}.qmakeup .qopen label{display:block;font-weight:normal}.qmakeup .qopen input[type=checkbox]{width:auto;margin:0 6px 0 0}.qmakeup .qtopics{max-height:240px;overflow:auto;padding:8px}.qmakeup .qtopics label{margin:4px 0}.qmakeup .qstage{text-align:center;border:2px solid #d7459a;border-radius:14px;padding:15px;margin-top:12px}.qmakeup .qstage h3{margin:6px 0;font-size:24px}.qmakeup .qcode{display:flex;justify-content:center;margin:15px auto;max-width:100%;overflow:auto}.qmakeup .qcode img,.qmakeup .qcode canvas{max-width:100%;height:auto}.qmakeup .qstage{overflow-wrap:anywhere}.qmakeup .qstage .qactions{justify-content:center}.qmakeup .qsmallbutton{padding:5px 8px;font-size:12px;margin:3px}.qmakeup .qstatus{color:#8e285e}.qmakeup .qstage:fullscreen{background:#fff;color:#222;overflow:auto;padding:18px}.qmakeup .qmgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;align-items:start}.qmakeup .qmcard{min-width:0;border:1px solid #d7459a;border-radius:12px;padding:12px;text-align:center}.qmakeup .qmcard h4{margin:0 0 6px;font-size:19px}.qmakeup .qmcard .qcode{background:white;padding:8px;width:fit-content;margin:10px auto}.qmakeup .qmcard .qactions{justify-content:center}.qmakeup .qmstage{min-width:0}.qmakeup .qstage:fullscreen .qmgrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}.qmakeup input[type=date]{max-width:220px}";
+ const st=document.createElement("style");st.textContent=".qmakeup{margin-top:24px;min-width:0}.qmakeup .qmaccordion{border:1px solid #d59dc9;border-radius:12px;padding:12px;margin:10px 0;min-width:0;overflow-wrap:anywhere}.qmakeup .qmaccordion>summary{cursor:pointer;font-size:16px;font-weight:700}.qmakeup .qmaccordion[open]>summary{margin-bottom:12px}.qmakeup .qopen label{display:block;font-weight:normal}.qmakeup .qopen input[type=checkbox]{width:auto;margin:0 6px 0 0}.qmakeup .qtopics{max-height:240px;overflow:auto;padding:8px}.qmakeup .qtopics label{margin:4px 0}.qmakeup .qstage{text-align:center;border:2px solid #d7459a;border-radius:14px;padding:15px;margin-top:12px}.qmakeup .qstage h3{margin:6px 0;font-size:24px}.qmakeup .qcode{display:flex;justify-content:center;margin:15px auto;max-width:100%;overflow:auto}.qmakeup .qcode img,.qmakeup .qcode canvas{max-width:100%;height:auto}.qmakeup .qstage{overflow-wrap:anywhere}.qmakeup .qstage .qactions{justify-content:center}.qmakeup .qsmallbutton{padding:5px 8px;font-size:12px;margin:3px}.qmakeup .qstatus{color:#8e285e}.qmakeup .qstage:fullscreen{background:#fff;color:#222;overflow:auto;padding:18px}.qmakeup .qmgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;align-items:start}.qmakeup .qmcard{min-width:0;border:1px solid #d7459a;border-radius:12px;padding:12px;text-align:center}.qmakeup .qmcard h4{margin:0 0 6px;font-size:19px}.qmakeup .qmcard .qcode{background:white;padding:8px;width:fit-content;margin:10px auto}.qmakeup .qmcard .qactions{justify-content:center}.qmakeup .qmstage{min-width:0}.qmakeup .qstage:fullscreen .qmgrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}.qmakeup input[type=date]{max-width:220px}";
  wrap.append(st);host.append(wrap);
- const body=document.createElement("div");wrap.append(body);
+ const heading=document.createElement("h3");heading.textContent="Nachschreibetermine";wrap.append(heading);
+ const saved=document.createElement("div");saved.className="qmsaved";wrap.append(saved);
+ const preparation=document.createElement("details");preparation.className="qmaccordion";const summary=document.createElement("summary");summary.textContent="Neuen Nachschreibetermin vorbereiten";preparation.append(summary);wrap.append(preparation);
+ const body=document.createElement("div");preparation.append(body);
  if(!groups.length){body.innerHTML='<p class="qnote">Keine offenen Nachschreibetests bei vergangenen Tests erkannt.</p>';return}
- body.innerHTML='<h3>Nachschreibetermin organisieren</h3><p class="qnote">Wähle die Tests. Die App fasst alle zugehörigen Schüler automatisch zusammen. Pro Test wird ein gemeinsamer QR-Code erstellt.</p><label>Termin <input type="date" class="qmdate" value="'+today()+'"></label><div class="qmgroups"></div><div class="qactions"><button type="button" class="primary qmprepare">Nachschreibetermin vorbereiten</button></div><div class="qstatus qmstatus" role="status"></div><div class="qmplan"></div><div class="qmstage"></div>';
+ body.innerHTML='<p class="qnote">Wähle die Tests. Die App fasst alle zugehörigen Schüler automatisch zusammen. Pro Test wird ein gemeinsamer QR-Code erstellt.</p><label>Termin <input type="date" class="qmdate" value="'+today()+'"></label><div class="qmgroups"></div><div class="qactions"><button type="button" class="primary qmprepare">Nachschreibetermin vorbereiten</button></div><div class="qstatus qmstatus" role="status"></div><div class="qmplan"></div><div class="qmstage"></div>';
  const find=s=>body.querySelector(s),status=find(".qmstatus"),plan=find(".qmplan"),stage=find(".qmstage"),date=find(".qmdate"),groupList=find(".qmgroups");
  let queue=[],busy=false;
  const msg=e=>String(e?.message||e||"Unbekannter Fehler");
  const name=t=>t.title||"Test";
  const kind=t=>t.test_type==="grammar"?"Grammatik":t.test_type==="combined"?"Gemischt":"Vokabeln";
  groupList.innerHTML=groups.map(g=>'<div class="qopen"><label><input class="qmchoose" type="checkbox" value="'+esc(g.test.id)+'" checked><strong>'+esc(name(g.test))+' · '+kind(g.test)+'</strong> · '+g.test.duration_minutes+' Min.</label><div class="qnote">Offen: '+(g.missing.map(s=>esc(s.number)).join(", ")||"—")+(g.active?' · Vorbereitete oder offene Version vorhanden':'')+'</div>'+(g.missing.length?'<p class="qnote">Fehlende Tests zählen bis zum Nachschreiben automatisch mit 0 OP (vorläufige Note 6).</p>':'')+'</div>').join("");
- function setBusy(v){busy=v;body.querySelectorAll(".qmprepare,.qmcreate,.qmclose,.qmrefresh").forEach(b=>b.disabled=v)}
+ function setBusy(v){busy=v;wrap.querySelectorAll(".qmprepare,.qmcreate,.qmclose,.qmrefresh,.qmloadsaved").forEach(b=>b.disabled=v)}
  find(".qmprepare").addEventListener("click",async()=>{
   if(busy)return;const chosen=[...groupList.querySelectorAll(".qmchoose:checked")].map(x=>x.value);
   if(!chosen.length||!date.value){status.textContent="Bitte Termin und mindestens einen Test auswählen.";return}
@@ -58,20 +61,21 @@ function renderMakeupQueue({host,groups,edge,esc,fmtDate,today,reload}){
    if(!queue.some(x=>x.version)){status.textContent="Es konnte keine neue Version erstellt werden. Beachte die Hinweise bei den Tests.";return}
    status.textContent=queue.some(x=>!x.version)?"Einige Tests konnten nicht vorbereitet werden. Die erfolgreichen Versionen sind bereit.":"Alle Nachschreibeversionen sind vorbereitet.";
    renderStage();
+   registerCreatedVersions();
   }finally{setBusy(false)}
  }
  async function refreshVersion(x){const d=await edge("makeup-tests",{action:"prepare",originalId:x.id});x.d=d;const v=d.variants.find(v=>v.id===x.version.id);if(!v)throw Error("Nachschreibeversion nicht mehr vorhanden.");x.version=v}
- function renderStage(){
-  const ready=queue.filter(x=>x.version);
-  if(!ready.length){stage.innerHTML="";return}
+ function renderStage(entries=queue,target=stage){
+  const ready=entries.filter(x=>x.version);
+  if(!ready.length){target.innerHTML="";return}
   // Keep the fullscreen container intact when refreshing its contents.
-  let panel=stage.querySelector(".qstage");
-  if(!panel){panel=document.createElement("div");panel.className="qstage";stage.replaceChildren(panel)}
+  let panel=target.querySelector(".qstage");
+  if(!panel){panel=document.createElement("div");panel.className="qstage";target.replaceChildren(panel)}
   panel.innerHTML='<h3>Alle QR-Codes für den Nachschreibetermin</h3><p class="qnote">'+ready.length+' Tests · Schüler können unterschiedliche Tests gleichzeitig schreiben. Jeder Test hat seine eigene Bearbeitungszeit.</p><div class="qactions">'+'<button type="button" class="secondary qmrefresh">Status aller Tests aktualisieren</button><button type="button" class="secondary qmfull">Vollbild / verlassen</button></div><p class="qnote">Alle Tests sind nach dem Erstellen direkt über ihren QR-Code verfügbar. Zeige die Codes erst zum gewünschten Nachschreibetermin. Die Bearbeitungszeit beginnt für jeden Schüler individuell.</p><div class="qstatus qmstagestatus" role="status"></div><div class="qmgrid">'+ready.map((x,i)=>{
     const v=x.version,open=v.status==="open",closed=v.status==="closed",completed=v.students.filter(s=>s.status==="submitted").length;
     return '<div class="qmcard" data-qmindex="'+i+'"><h4>'+esc(x.d.original.title||"Test")+'</h4><p><strong>'+x.d.original.durationMinutes+' Minuten</strong> · '+(closed?"Beendet":open?"Bereit":"Nicht verfügbar")+'</p><p>Schüler: <strong>'+v.students.map(s=>s.number).sort((a,b)=>String(a).localeCompare(String(b),"de",{numeric:true})).map(esc).join(", ")+'</strong></p><div class="qcode"></div><p class="qnote">'+completed+' / '+v.students.length+' abgegeben</p><p class="qnote">'+v.students.map(s=>esc(s.number)+": "+(s.status==="submitted"?"abgegeben":s.status==="in_progress"?"begonnen":"offen")).join(" · ")+'</p><div class="qactions">'+(open?'<button class="secondary qmclose" type="button">Diesen Test beenden</button>':'')+'</div></div>';
   }).join("")+'</div>';
-  const run=async fn=>{if(busy)return;setBusy(true);try{await fn();renderStage()}catch(e){const notice=panel.querySelector(".qmstagestatus");if(notice)notice.textContent=msg(e)}finally{setBusy(false)}};
+  const run=async fn=>{if(busy)return;setBusy(true);try{await fn();renderStage(entries,target)}catch(e){const notice=panel.querySelector(".qmstagestatus");if(notice)notice.textContent=msg(e)}finally{setBusy(false)}};
   const action=async(x,what)=>{await edge("makeup-tests",{action:what,testId:x.version.id});x.version.status=what==="open"?"open":"closed";};
   ready.forEach((x,i)=>{
     const card=panel.querySelector('[data-qmindex="'+i+'"]'),v=x.version;
@@ -83,9 +87,45 @@ function renderMakeupQueue({host,groups,edge,esc,fmtDate,today,reload}){
     }
     card.querySelector(".qmclose")?.addEventListener("click",()=>void run(async()=>{await refreshVersion(x);if(x.version.students.some(s=>s.status==="in_progress")&&!confirm("Einige Schüler haben noch nicht abgegeben. Diesen Test trotzdem schließen?"))return;await action(x,"close")}));
   });
-  panel.querySelector(".qmrefresh")?.addEventListener("click",()=>void run(async()=>{const failed=[];for(const x of ready){try{await refreshVersion(x)}catch(e){failed.push((x.d.original.title||"Test")+": "+msg(e))}}if(failed.length){renderStage();throw Error(failed.join(" / "))}}));
+  panel.querySelector(".qmrefresh")?.addEventListener("click",()=>void run(async()=>{const failed=[];for(const x of ready){try{await refreshVersion(x)}catch(e){failed.push((x.d.original.title||"Test")+": "+msg(e))}}if(failed.length){renderStage(entries,target);throw Error(failed.join(" / "))}}));
   panel.querySelector(".qmfull")?.addEventListener("click",()=>{if(document.fullscreenElement)document.exitFullscreen?.();else if(panel.requestFullscreen)panel.requestFullscreen().catch(()=>{panel.querySelector(".qmstagestatus").textContent="Vollbild wird vom Browser nicht unterstützt. Nutze die normale QR-Übersicht."});else panel.scrollIntoView?.({block:"start"})});
  }
+
+ const byDate=new Map(),datePanels=new Map();
+ function addSavedVersion(originalId,v){
+   if(!v.makeup_date)return;
+   if(!byDate.has(v.makeup_date))byDate.set(v.makeup_date,new Map());
+   byDate.get(v.makeup_date).set(v.id,{originalId,id:v.id});
+ }
+ for(const g of groups)for(const v of (g.variants||[]))addSavedVersion(g.test.id,v);
+ function registerCreatedVersions(){for(const x of queue)if(x.version)addSavedVersion(x.id,x.version);drawSavedDates();}
+ function drawSavedDates(){
+   for(const day of [...byDate.keys()].sort((a,b)=>b.localeCompare(a))){
+     const entries=byDate.get(day);let item=datePanels.get(day);
+     if(!item){
+       const details=document.createElement("details");details.className="qmaccordion";
+       const title=document.createElement("summary"),content=document.createElement("div"),notice=document.createElement("p"),retry=document.createElement("button"),qrTarget=document.createElement("div");
+       notice.className="qnote";retry.type="button";retry.className="secondary qmloadsaved";retry.textContent="Termin erneut laden";retry.hidden=true;
+       details.append(title,content);content.append(notice,retry,qrTarget);
+       item={details,title,notice,retry,qrTarget,loaded:false,loading:false};
+       datePanels.set(day,item);
+       const load=async()=>{
+         if(item.loading)return;item.loading=true;notice.textContent="QR-Codes werden geladen …";retry.hidden=true;
+         try{
+           const list=[...byDate.get(day).values()],contexts=new Map(),result=[];
+           for(const ref of list){if(!contexts.has(ref.originalId))contexts.set(ref.originalId,await edge("makeup-tests",{action:"prepare",originalId:ref.originalId}));const d=contexts.get(ref.originalId),v=d.variants.find(x=>x.id===ref.id);if(v)result.push({id:ref.originalId,d,version:v})}
+           if(!result.length){notice.textContent="Keine gespeicherten Testversionen gefunden.";qrTarget.innerHTML="";return}
+           renderStage(result,qrTarget);notice.textContent="";item.loaded=true;
+         }catch(e){notice.textContent=msg(e);retry.hidden=false;}finally{item.loading=false;}
+       };
+       item.load=load;
+       details.addEventListener("toggle",()=>{if(details.open&&!item.loaded)void load()});retry.addEventListener("click",()=>void load());
+     }
+     item.title.textContent="Nachschreibetermin · "+fmtDate(day)+" · "+entries.size+" Test"+(entries.size===1?"":"s");
+     saved.append(item.details);
+   }
+ }
+ drawSavedDates();
 
 }
 
@@ -190,7 +230,7 @@ export function installQuarterReports({supabase,esc,fmtDate,weekMonday,localMond
    const subheads=usable.map(t=>t.test_type==="combined"?'<th class="qv">Vok.</th><th class="qg">Gram.</th>':'<th class="'+(t.test_type==="grammar"?"qg":"qv")+'">'+typeName(t)+'</th>').join("");
    const note='<p class="qnote">Alle Werte in Oberstufenpunkten. Ø Vokabeln und Ø Grammatik aus den jeweiligen Teilnoten; Ø gesamt: 50 % Vokabeln und 50 % Grammatik; falls nur ein Bereich vorliegt, zählt dieser vorläufig allein. Ø-Noten in Klammern beruhen auf gerundeten Oberstufenpunkten. * = Nachschreibetest in der ursprünglichen Testspalte. Fehlende oder noch nicht abgegebene vergangene Tests zählen automatisch vorläufig mit 0 OP (Note 6); die abgegebene Leistung ersetzt die 0. Zukünftige oder heute noch nicht abgeschlossene Tests zählen nicht als fehlend. Aktive Kurskonten; ältere Abgaben ohne Konto-ID werden nach Schülernummer zugeordnet.</p>';
    const table='<div class="qtable"><table><thead><tr><th rowspan="2">Schüler</th>'+heads+'<th rowspan="2" class="qv">Ø Vok.</th><th rowspan="2" class="qg">Ø Gram.</th><th rowspan="2" class="qtotal">Ø Gesamt</th></tr><tr>'+subheads+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
-   const queue=usable.map(t=>({test:t,missing:missing.get(t.id),active:variants.some(v=>v.makeup_of===t.id&&["open","draft"].includes(v.status))})).filter(g=>g.missing.length||g.active);
+   const queue=usable.map(t=>({test:t,missing:missing.get(t.id),active:variants.some(v=>v.makeup_of===t.id&&["open","draft"].includes(v.status)),variants:variants.filter(v=>v.makeup_of===t.id)})).filter(g=>g.missing.length||g.active||g.variants.length);
    return {html:note+table,queue,printHtml:note+table,printable:true};
   }
   loadBtn.addEventListener("click",async()=>{clear();const v=version;loadBtn.disabled=true;status.textContent="Auswertung wird geladen …";try{const out=await(mode==="time"?timeReport():testsReport());if(v!==version)return;result.innerHTML=out.html;if(out.queue)renderMakeupQueue({host:result,groups:out.queue,edge,esc,fmtDate,today,reload:()=>loadBtn.click()});status.textContent=label();if(out.printable){print={title:"AVANZA – "+(mode==="time"?"Arbeitszeit":"Testnoten")+" · "+label(),html:out.printHtml||out.html};printBtn.disabled=false}}catch(e){if(v===version)status.textContent=errorText(e)}finally{loadBtn.disabled=false}});
