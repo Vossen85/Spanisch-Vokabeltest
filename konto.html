@@ -21,7 +21,7 @@
   @media print{.avanza-home-header{display:none!important}}
   </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="./student-auth.js?v=20261210-1"></script>
-<script src="./student-quarter-ui.js?v=20261210-1"></script>
+<script src="./student-quarter-ui.js?v=20261217-test-titles"></script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="¡Avanza!">
   <meta name="mobile-web-app-capable" content="yes">
@@ -133,7 +133,7 @@ function renderTestResults(results,escapeHtml,dateFormatter){
     '<section class="test-period"><h3>'+escapeHtml(label)+'</h3>'+
     items.map(r=>{
       const index=results.indexOf(r);
-      return '<details class="test-result"><summary class="test-result-summary"><time class="test-result-date">'+escapeHtml(dateFormatter(r.testDate||r.submittedAt))+'</time><strong class="test-result-score" aria-label="Testpunkte">TP: '+formatHistoryPoints(r.rawPoints)+'/'+formatHistoryPoints(r.maxPoints)+'</strong><strong class="test-result-pz" aria-label="Prozentzahl">PZ: '+formatHistoryPoints(r.percent)+'%</strong><strong class="test-result-op" aria-label="Oberstufenpunkte">OP: '+formatHistoryPoints(r.upperSchoolPoints)+'</strong><strong class="test-result-grade">Note: '+escapeHtml(r.gradeText||"—")+'</strong></summary><div class="test-result-detail"><button class="primary student-test-pdf-btn" type="button" data-result-index="'+index+'">Korrektur als PDF öffnen / speichern</button></div></details>';
+      return '<details class="test-result"><summary class="test-result-summary"><strong class="test-result-title" style="grid-column:1 / -1;text-align:left;overflow-wrap:anywhere;white-space:normal">'+escapeHtml(r.testTitle||"Test")+'</strong><time class="test-result-date">'+escapeHtml(dateFormatter(r.testDate||r.submittedAt))+'</time><strong class="test-result-score" aria-label="Testpunkte">TP: '+formatHistoryPoints(r.rawPoints)+'/'+formatHistoryPoints(r.maxPoints)+'</strong><strong class="test-result-pz" aria-label="Prozentzahl">PZ: '+formatHistoryPoints(r.percent)+'%</strong><strong class="test-result-op" aria-label="Oberstufenpunkte">OP: '+formatHistoryPoints(r.upperSchoolPoints)+'</strong><strong class="test-result-grade">Note: '+escapeHtml(r.gradeText||"—")+'</strong></summary><div class="test-result-detail"><button class="primary student-test-pdf-btn" type="button" data-result-index="'+index+'">Korrektur als PDF öffnen / speichern</button></div></details>';
     }).join("")+
     '</section>'
   ).join("");
