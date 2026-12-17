@@ -683,7 +683,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="./student-auth.js?v=20261210-1"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
-<script src="./student-quarter-ui.js?v=20261210-1"></script>
+<script src="./student-quarter-ui.js?v=20261217-test-titles"></script>
 <script>
   const SUPABASE_URL="https://jzolxrqrrljwpmjbdxmo.supabase.co";
   const SUPABASE_KEY="sb_publishable_AGUrdmy8nEQZJlPfgd9qbw_J6xkojrj";
@@ -2806,7 +2806,7 @@ const html="<!doctype html><html lang='de'><head><meta charset='utf-8'><meta nam
       '<section class="student-test-period"><h3>'+htmlSafe(label)+'</h3>'+
       items.map(r=>{
         const index=results.indexOf(r);
-        return '<details class="student-test-result"><summary class="student-test-summary"><time class="student-test-date">'+htmlSafe(formatSavedTestDate(r.testDate||r.submittedAt))+'</time><strong class="student-test-score" aria-label="Testpunkte">TP: '+formatSavedPoints(r.rawPoints)+'/'+formatSavedPoints(r.maxPoints)+'</strong><strong class="student-test-pz" aria-label="Prozentzahl">PZ: '+formatSavedPoints(r.percent)+'%</strong><strong class="student-test-op" aria-label="Oberstufenpunkte">OP: '+formatSavedPoints(r.upperSchoolPoints)+'</strong><strong class="student-test-grade">Note: '+htmlSafe(r.gradeText||"—")+'</strong></summary><div class="student-test-detail"><button class="primary student-test-pdf-btn" type="button" data-result-index="'+index+'">Korrektur als PDF öffnen / speichern</button></div></details>';
+        return '<details class="student-test-result"><summary class="student-test-summary"><strong class="student-test-title" style="grid-column:1 / -1;text-align:left;overflow-wrap:anywhere;white-space:normal">'+htmlSafe(r.testTitle||"Test")+'</strong><time class="student-test-date">'+htmlSafe(formatSavedTestDate(r.testDate||r.submittedAt))+'</time><strong class="student-test-score" aria-label="Testpunkte">TP: '+formatSavedPoints(r.rawPoints)+'/'+formatSavedPoints(r.maxPoints)+'</strong><strong class="student-test-pz" aria-label="Prozentzahl">PZ: '+formatSavedPoints(r.percent)+'%</strong><strong class="student-test-op" aria-label="Oberstufenpunkte">OP: '+formatSavedPoints(r.upperSchoolPoints)+'</strong><strong class="student-test-grade">Note: '+htmlSafe(r.gradeText||"—")+'</strong></summary><div class="student-test-detail"><button class="primary student-test-pdf-btn" type="button" data-result-index="'+index+'">Korrektur als PDF öffnen / speichern</button></div></details>';
       }).join("")+
       '</section>'
     ).join("");
