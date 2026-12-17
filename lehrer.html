@@ -3492,7 +3492,7 @@ const html="<!doctype html><html lang='de'><head><meta charset='utf-8'><title>Ko
     setTimeout(()=>$("copyNewLinkBtn").textContent="Link kopieren",1300);
   });
 
-  import("./quarter-reports.js?v=20261216-date-folders").then(({installQuarterReports})=>{const api=installQuarterReports({supabase,esc,fmtDate,weekMonday,localMonday,edgeErrorMessage});attachQuarterReport=api.attachTestQuarterReport;renderTests();renderStudents();}).catch(error=>console.error("Quartalsauswertungen konnten nicht geladen werden",error));
+  import("./quarter-reports.js?v=20261217-makeup-dates").then(({installQuarterReports})=>{const api=installQuarterReports({supabase,esc,fmtDate,weekMonday,localMonday,edgeErrorMessage});attachQuarterReport=api.attachTestQuarterReport;renderTests();renderStudents();}).catch(error=>console.error("Quartalsauswertungen konnten nicht geladen werden",error));
   supabase.auth.onAuthStateChange(()=>setTimeout(refreshUI,0));
   refreshUI();
 </script>
