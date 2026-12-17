@@ -19,24 +19,24 @@ function renderMakeupQueue({host,groups,edge,esc,fmtDate,today,reload}){
  if(!groups.length){body.innerHTML='<p class="qnote">Keine offenen Nachschreibetests bei vergangenen Tests erkannt.</p>';return}
  body.innerHTML='<p class="qnote">Wähle die Tests. Die App fasst alle zugehörigen Schüler automatisch zusammen. Pro Test wird ein gemeinsamer QR-Code erstellt.</p><label>Termin <input type="date" class="qmdate" value="'+today()+'"></label><div class="qmgroups"></div><div class="qactions"><button type="button" class="primary qmprepare">Nachschreibetermin vorbereiten</button></div><div class="qstatus qmstatus" role="status"></div><div class="qmplan"></div><div class="qmstage"></div>';
  const find=s=>body.querySelector(s),status=find(".qmstatus"),plan=find(".qmplan"),stage=find(".qmstage"),date=find(".qmdate"),groupList=find(".qmgroups");
- let queue=[],busy=false;
+ let queue=[],busy=false,preparedDate=null;
  const msg=e=>String(e?.message||e||"Unbekannter Fehler");
  const name=t=>t.title||"Test";
  const kind=t=>t.test_type==="grammar"?"Grammatik":t.test_type==="combined"?"Gemischt":"Vokabeln";
- groupList.innerHTML=groups.filter(g=>g.missing.length||g.active).map(g=>'<div class="qopen"><label><input class="qmchoose" type="checkbox" value="'+esc(g.test.id)+'" checked><strong>'+esc(name(g.test))+' · '+kind(g.test)+'</strong> · '+g.test.duration_minutes+' Min.</label><div class="qnote">Offen: '+(g.missing.map(s=>esc(s.number)).join(", ")||"—")+(g.active?' · Vorbereitete oder offene Version vorhanden':'')+'</div>'+(g.missing.length?'<p class="qnote">Fehlende Tests zählen bis zum Nachschreiben automatisch mit 0 OP (vorläufige Note 6).</p>':'')+'</div>').join("");
- function setBusy(v){busy=v;wrap.querySelectorAll(".qmprepare,.qmcreate,.qmclose,.qmrefresh,.qmloadsaved").forEach(b=>b.disabled=v)}
+ groupList.innerHTML=groups.filter(g=>g.missing.length||g.active).map(g=>'<div class="qopen"><label><input class="qmchoose" type="checkbox" value="'+esc(g.test.id)+'" checked><strong>'+esc(name(g.test))+' · '+kind(g.test)+'</strong> · '+g.test.duration_minutes+' Min.</label><div class="qnote">Offen: '+(g.missing.map(s=>esc(s.number)).join(", ")||"—")+(g.active?' · Version an einem Termin vorhanden; weitere Termine möglich':'')+'</div>'+(g.missing.length?'<p class="qnote">Fehlende Tests zählen bis zum Nachschreiben automatisch mit 0 OP (vorläufige Note 6).</p>':'')+'</div>').join("");
+ function setBusy(v){busy=v;date.disabled=v;wrap.querySelectorAll(".qmprepare,.qmcreate,.qmclose,.qmrefresh,.qmloadsaved").forEach(b=>b.disabled=v)}
  find(".qmprepare").addEventListener("click",async()=>{
   if(busy)return;const chosen=[...groupList.querySelectorAll(".qmchoose:checked")].map(x=>x.value);
   if(!chosen.length||!date.value){status.textContent="Bitte Termin und mindestens einen Test auswählen.";return}
-  setBusy(true);plan.innerHTML="";stage.innerHTML="";queue=[];status.textContent="Nachschreibetermin wird vorbereitet …";
+  preparedDate=date.value;setBusy(true);plan.innerHTML="";stage.innerHTML="";queue=[];status.textContent="Nachschreibetermin wird vorbereitet …";
   try{
-   for(const id of chosen){try{const d=await edge("makeup-tests",{action:"prepare",originalId:id});const active=d.variants.find(v=>v.status==="draft"||v.status==="open");if(active||d.eligible.length)queue.push({id,d,version:active||null,error:null});else status.textContent+="\n"+(d.original.title||"Test")+": keine berechtigten Schüler mehr."}catch(e){const g=groups.find(g=>g.test.id===id);queue.push({id,d:{original:{title:name(g.test)}},version:null,error:msg(e)})}}
+   for(const id of chosen){try{const d=await edge("makeup-tests",{action:"prepare",originalId:id});const active=d.variants.find(v=>v.makeup_date===preparedDate&&(v.status==="draft"||v.status==="open"));if(active||d.eligible.length)queue.push({id,d,version:active||null,error:null});else status.textContent+="\n"+(d.original.title||"Test")+": keine berechtigten Schüler mehr."}catch(e){const g=groups.find(g=>g.test.id===id);queue.push({id,d:{original:{title:name(g.test)}},version:null,error:msg(e)})}}
    if(!queue.length){status.textContent="Es gibt keine offenen Nachschreibetests.";return}
-   plan.innerHTML='<h3>Zusammenstellung · '+fmtDate(date.value)+'</h3>'+queue.map((x,i)=>{
+   plan.innerHTML='<h3>Zusammenstellung · '+fmtDate(preparedDate)+'</h3>'+queue.map((x,i)=>{
     if(x.error)return '<div class="qopen"><strong>'+esc(x.d.original.title)+'</strong><p class="qstatus">'+esc(x.error)+'</p></div>';
     const d=x.d,topicIds=new Set(d.originalTopics||[]);
     return '<div class="qopen" data-queue="'+i+'"><strong>'+esc(d.original.title||"Test")+'</strong> · '+d.original.durationMinutes+' Minuten<br><span class="qnote">Schüler: '+(x.version?x.version.students.map(s=>esc(s.number)).join(", "):d.eligible.map(s=>esc(s.number)).join(", "))+'</span>'+
-    (x.version?'<p class="qnote">Vorhandene Version wird verwendet.</p>':(d.original.legacyConfig?'<p class="qnote">Älterer Test: Lernbereiche werden aus den gespeicherten Ordnern bzw. Grammatikaufgaben rekonstruiert.</p>':'')+
+    (x.version?'<p class="qnote">Vorhandene Version für dieses Datum wird verwendet.</p>':(d.original.legacyConfig?'<p class="qnote">Älterer Test: Lernbereiche werden aus den gespeicherten Ordnern bzw. Grammatikaufgaben rekonstruiert.</p>':'')+
     (d.grammarCount?'<details><summary>Grammatikthemen ändern ('+d.grammarCount+' Aufgaben)</summary><div class="qtopics">'+d.topics.map(t=>'<label><input type="checkbox" class="qmtopic" value="'+esc(t.id)+'" '+(topicIds.has(t.id)?"checked":"")+'>'+esc(t.group+" – "+t.title)+'</label>').join("")+'</div></details>':''))+
     '<div class="qmitemstatus qnote"></div></div>';
    }).join("")+'<div class="qactions"><button type="button" class="primary qmcreate">Nachschreibeversionen erstellen / übernehmen</button></div>';
@@ -46,15 +46,15 @@ function renderMakeupQueue({host,groups,edge,esc,fmtDate,today,reload}){
   }catch(e){status.textContent=msg(e)}finally{setBusy(false)}
  });
  async function createAll(){
-  if(busy)return;setBusy(true);status.textContent="Testversionen werden erstellt …";
+  if(busy)return;if(!preparedDate||date.value!==preparedDate){status.textContent="Der Termin wurde geändert. Bitte den neuen Termin zuerst vorbereiten.";return}setBusy(true);status.textContent="Testversionen werden erstellt …";
   try{
    for(let i=0;i<queue.length;i++){
     const x=queue[i];if(x.version||x.error)continue;
     const card=plan.querySelector('[data-queue="'+i+'"]'),note=card?.querySelector(".qmitemstatus");
     try{
      const topics=[...card.querySelectorAll(".qmtopic:checked")].map(t=>t.value);
-     const d=await edge("makeup-tests",{action:"create",originalId:x.id,makeupDate:date.value,studentIds:x.d.eligible.map(s=>s.id),...(x.d.grammarCount?{grammarTopicIds:topics}:{})});
-     x.version={id:d.testId,public_code:d.publicCode,status:"open",students:x.d.eligible.map(s=>({number:s.number,status:"not_started"})),makeup_date:date.value};
+     const d=await edge("makeup-tests",{action:"create",originalId:x.id,makeupDate:preparedDate,studentIds:x.d.eligible.map(s=>s.id),...(x.d.grammarCount?{grammarTopicIds:topics}:{})});
+     x.version={id:d.testId,public_code:d.publicCode,status:"open",students:x.d.eligible.map(s=>({number:s.number,status:"not_started"})),makeup_date:preparedDate};
      if(note)note.textContent="Erstellt: "+d.studentCount+" Schüler · "+(d.vocabCount?d.vocabOverlap+" wiederholte von "+d.vocabCount+" Vokabeln · ":"")+(d.grammarCount?d.grammarOverlap+" wiederholte von "+d.grammarCount+" Grammatikaufgaben":"");
     }catch(e){if(note)note.textContent=msg(e);x.createError=msg(e)}
    }
