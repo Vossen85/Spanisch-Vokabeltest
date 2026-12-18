@@ -7,11 +7,47 @@
  function mount(root,client,{compact=false}={}){
    if(root.dataset.mounted)return;
    root.dataset.mounted="1";
-   let uid=null,data=null,loading=false,generation=0,received=Date.now(),timer=null,previewKey=null;
+   let uid=null,data=null,loading=false,generation=0,received=Date.now(),timer=null,previewKey=null,shopCategory='Leckereien';
    const show=(html)=>{const first=root.hidden;root.innerHTML=html;root.hidden=false;if(first&&!compact&&location.hash==="#studentPet")requestAnimationFrame(()=>root.scrollIntoView({block:"start"}));};
    const hide=()=>{root.hidden=true;root.replaceChildren();data=null;uid=null;previewKey=null;generation++};
    function effectiveLeft(p){return p.secondsUntilLower==null?null:Math.max(0,p.secondsUntilLower-(data.paused?0:Math.floor((Date.now()-received)/1000)))}
    const statusText=p=>data.paused?"Dein Haustier macht gerade Ferien.":p.stage===0?"Dein Drache schläft tief und fest.":effectiveLeft(p)===0?"Zustand wird aktualisiert …":"Noch "+Math.ceil(effectiveLeft(p)/3600)+" Stunden bis „"+names[p.stage-1]+"“";
+
+   const categories=["Leckereien","Spielzeug","Kleidung","Accessoires","Kuscheltiere"];
+   const ownedIds=()=>new Set((data?.shop?.owned||[]).map(x=>x.id));
+   function trayHtml(){
+    if(!data?.shop||!data.pet)return "";
+    const owned=ownedIds(), items=data.shop.catalog.filter(i=>owned.has(i.id));
+    if(data.pet.stage!==4)return items.length?'<div class="pet-tray-note">Deine Extras liegen bereit, sobald dein Drache wieder überglücklich ist.</div>':"";
+    return '<div class="pet-tray"><strong>Meine Ablage</strong><div class="pet-tray-pieces">'+(items.length?items.map(i=>'<div class="pet-tray-piece"><span class="pet-tray-icon">'+escape(i.icon)+'</span><span>'+escape(i.title)+'</span>'+(i.consumable?'<button type="button" class="pet-treat" data-shop-action="consume" data-item="'+escape(i.id)+'">Naschen</button>':'')+'</div>').join(""):'<span class="pet-tray-empty">Hier sammeln sich deine Extras.</span>')+'</div></div>';
+   }
+   function shopCards(){
+    if(!data?.shop)return "";
+    const sh=data.shop, owned=ownedIds();
+    return sh.catalog.filter(i=>i.category===shopCategory).map(i=>{
+      const have=owned.has(i.id), can=sh.unlocked&&!have&&sh.bonusCoins>=i.price;
+      return '<div class="pet-shop-item"><span class="pet-shop-icon" aria-hidden="true">'+escape(i.icon)+'</span><strong>'+escape(i.title)+'</strong><span class="pet-shop-price">🪙 '+i.price+' · '+i.price*5+' Min.</span><button type="button" data-shop-action="buy" data-item="'+escape(i.id)+'"'+(can?'':' disabled')+'>'+(have?'Im Besitz':'Kaufen')+'</button></div>';
+    }).join("");
+   }
+   function shopHtml(){
+    if(!data?.shop)return "";
+    const sh=data.shop,p=data.pet;
+    let hint=sh.unlocked?"Wähle ein Extra für deinen Drachen.":!p?"Nimm zuerst deinen Drachen auf.":data.paused?"Der Shop macht Ferien.":p.stage!==4?"Erst Wasser, Futter und den Kuschelelefanten vollständig versorgen.":"Erspiele mehr als 18 Münzen in dieser Woche.";
+    let status=sh.unlocked?"Freigeschaltet":"🔒 Noch gesperrt";
+    let last=sh.lastSales?.[0];
+    return '<section class="pet-shop" aria-label="Haustiershop"><div class="pet-shop-head"><div><h3>Haustiershop</h3><span class="pet-shop-locked">'+escape(status)+'</span></div><strong>🪙 '+sh.bonusCoins+' Extra</strong></div><p class="pet-shop-hint">'+escape(hint)+'<br>Extras gibt es für Lernzeit über 90 Minuten pro Woche.</p>'+
+      '<div class="pet-shop-tabs" role="group" aria-label="Shop-Rubriken">'+categories.map(c=>'<button type="button" data-shop-category="'+escape(c)+'" aria-pressed="'+(shopCategory===c)+'">'+escape(c)+'</button>').join("")+'</div><div class="pet-shop-catalog">'+shopCards()+'</div><p class="pet-shop-feedback" aria-live="polite"></p>'+
+      (last?'<p class="pet-shop-hint">Zuletzt zurückverkauft: '+escape(last.title)+' · +'+last.coins+' 🪙 für die Grundversorgung.</p>':'')+'</section>';
+   }
+   function bindShop(){
+    root.querySelectorAll("[data-shop-category]").forEach(b=>b.addEventListener("click",()=>{
+      shopCategory=b.dataset.shopCategory;
+      root.querySelectorAll("[data-shop-category]").forEach(el=>el.setAttribute("aria-pressed",String(el.dataset.shopCategory===shopCategory)));
+      const grid=root.querySelector(".pet-shop-catalog");if(grid)grid.innerHTML=shopCards();bindShopActions(grid);
+    }));
+    bindShopActions(root);
+   }
+   function bindShopActions(el){if(!el)return;el.querySelectorAll("[data-shop-action]").forEach(b=>b.onclick=()=>void act(b.dataset.shopAction,undefined,b.dataset.item));}
    function render(){
     if(!data?.enabled){root.hidden=true;root.replaceChildren();previewKey=null;return;}
     if(compact){
@@ -24,8 +60,9 @@
       return;
     }
     if(!data.pet){
-      show('<h2>Dein Haustier</h2><div class="pet-picture"><img src="'+images[0]+'" alt="Ein schlafender kleiner Drache"></div><form class="pet-name-form"><label>Wie soll dein Drache heißen?<input name="name" required minlength="1" maxlength="24" autocomplete="off" placeholder="Gib deinem Drachen einen Namen"></label><button class="pet-primary" type="submit">Drache aufnehmen</button></form><p class="pet-note" aria-live="polite"></p>');
+      show('<h2>Dein Haustier</h2><div class="pet-picture"><img src="'+images[0]+'" alt="Ein schlafender kleiner Drache"></div><form class="pet-name-form"><label>Wie soll dein Drache heißen?<input name="name" required minlength="1" maxlength="24" autocomplete="off" placeholder="Gib deinem Drachen einen Namen"></label><button class="pet-primary" type="submit">Drache aufnehmen</button></form><p class="pet-note" aria-live="polite"></p>'+shopHtml());
       root.querySelector("form").addEventListener("submit",e=>{e.preventDefault();const n=new FormData(e.target).get("name");if(String(n).trim())void act("create",String(n));});
+      bindShop();
       return;
     }
     const p=data.pet,s=p.stage;
@@ -37,17 +74,18 @@
     // Keep the existing img element when the state has not changed so GIF/WebP loops are not restarted by polling.
     const prev=root.querySelector(".pet-picture img");
     show('<header class="pet-line pet-header"><div><span class="pet-sub">Mein Drache</span><h2>'+escape(p.name)+'</h2><strong style="color:'+colors[s]+'">'+icons[s]+' '+names[s]+'</strong></div><strong class="pet-coins" aria-label="Münzkonto">🪙 '+p.balance+'</strong></header>'+
-    '<div class="pet-picture"><img src="'+images[s]+'" alt="'+escape(names[s])+'er Drache"></div>'+
+    '<div class="pet-picture"><img src="'+images[s]+'" alt="'+escape(names[s])+'er Drache"></div>'+trayHtml()+
     '<div class="pet-segments" aria-label="Zustandsbalken">'+bar+'</div><div class="pet-info pet-up"><strong>'+escape(up)+'</strong><span>'+escape(practice)+'</span></div><div class="pet-info pet-down"><strong data-pet-countdown>'+escape(statusText(p))+'</strong><span>Wenn du dein Haustier nicht weiter versorgst.</span></div>'+
     meter("💧 Wasser",p.water,"#58ace0")+meter("🥣 Futter",p.food,"#eda456")+meter("🐘 Kuscheltier",p.elephantClean?6:0,"#e780b0")+
     '<div class="pet-actions"><button type="button" class="pet-primary" data-action="water"'+disabled(frozen||p.water===6||p.balance<1)+'>💧 Wasser geben · 1 🪙</button><button type="button" class="pet-primary" data-action="food"'+disabled(frozen||p.food===6||p.balance<1)+'>🥣 Füttern · 1 🪙</button><button type="button" class="pet-wide" data-action="elephant"'+disabled(frozen||p.water!==6||p.food!==6||p.balance<6||p.elephantClean)+'>'+(p.elephantClean?"🐘 Kuschelelefant ist sauber":p.elephantOwned?"🫧 Kuscheltier waschen · 6 🪙":"🐘 Kuschelelefant kaufen · 6 🪙")+'</button></div>'+
-    '<p class="pet-note" aria-live="polite"></p><details class="pet-details"><summary>Name ändern</summary><form class="pet-name-form"><label>Neuer Name<input name="name" maxlength="24" required value="'+escape(p.name)+'"></label><button type="submit">Speichern</button></form></details><p class="pet-foot">Pro 5 zusammenhängenden aktiven Lernminuten erhältst du automatisch eine Münze. Diese Woche: '+p.weeklyCoins+' 🪙.</p>');
+    '<p class="pet-note" aria-live="polite"></p><details class="pet-details"><summary>Name ändern</summary><form class="pet-name-form"><label>Neuer Name<input name="name" maxlength="24" required value="'+escape(p.name)+'"></label><button type="submit">Speichern</button></form></details><p class="pet-foot">Pro 5 zusammenhängenden aktiven Lernminuten erhältst du automatisch eine Münze. Diese Woche: '+p.weeklyCoins+' 🪙.</p>'+shopHtml());
     if(prev&&prev.getAttribute("src")===images[s])root.querySelector(".pet-picture img").replaceWith(prev);
     root.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>void act(b.dataset.action)));
     root.querySelector("form").addEventListener("submit",e=>{e.preventDefault();void act("rename",String(new FormData(e.target).get("name")))});
+    bindShop();
    }
    function message(text){const n=root.querySelector(".pet-note");if(n)n.textContent=text||"";}
-   async function act(action,name){
+   async function act(action,name,item){
     if(loading||!uid)return;
     const gen=generation,owner=uid,wasWash=action==="elephant"&&data?.pet?.elephantOwned;
     loading=true;
@@ -55,7 +93,7 @@
     try{
       const current=(await client.auth.getSession()).data?.session?.user?.id;
       if(current!==owner||gen!==generation)return;
-      const r=await client.functions.invoke("student-pet",{body:{action,name}});
+      const r=await client.functions.invoke("student-pet",{body:{action,name,item}});
       if(gen!==generation||(await client.auth.getSession()).data?.session?.user?.id!==owner)return;
       if(r.error||!r.data)throw Error("Haustier momentan nicht erreichbar.");
       data=r.data;received=Date.now();
@@ -68,7 +106,8 @@
       }
       // Avoid replacing a name input while the student is typing.
       if(action!=="get"||!root.querySelector("form")||!data.enabled||(data.pet&&!root.querySelector(".pet-header"))||(data.pet&&!root.querySelector("input:focus")))render();
-      if(data.error)message(data.error);
+      if(action==="buy"||action==="consume"){const msg=root.querySelector(".pet-shop-feedback");if(msg)msg.textContent=data.error||(action==="buy"?"Gekauft! Dein Extra liegt auf der Ablage.":"Lecker!");message(data.error||"");}
+      else if(data.error)message(data.error);
       else if(action!=="get")message(wasWash?"Dein Elefant ist wieder sauber!":"Gespeichert.");
     }catch(e){if(gen===generation){if(data?.enabled){render();message("Verbindung unterbrochen. Versuche es gleich erneut.");}else root.hidden=true;}}
     finally{loading=false;if(gen!==generation&&uid)void act("get");}

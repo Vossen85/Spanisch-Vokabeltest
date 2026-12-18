@@ -46,3 +46,27 @@
 #studentPet .pet-preview-coins{font-weight:750;white-space:nowrap;color:#755817}
 #studentPet .pet-preview-cta{padding:8px 11px;background:#e2f1e7;color:#235b39;border-radius:10px;font-size:.88rem;font-weight:750;white-space:nowrap}
 @media(max-width:480px){#studentPet .pet-preview-link{gap:7px;padding:8px}#studentPet .pet-preview-image{width:64px;height:72px;flex-basis:64px}#studentPet .pet-preview-copy strong{font-size:1rem}#studentPet .pet-preview-cta{font-size:.75rem;padding:7px}#studentPet .pet-preview-status{font-size:.75rem}}
+
+/* Shop – browse the entire catalogue even before extras unlock. */
+#studentPet .pet-shop{margin-top:20px;padding:14px;background:#fff9f0;border:1px solid #f0dfc7;border-radius:16px}
+#studentPet .pet-shop-head{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#764b23}
+#studentPet .pet-shop-head h3{margin:0 0 4px;font-size:1.2rem;color:#493b2c}
+#studentPet .pet-shop-locked{font-size:.82rem;font-weight:650}
+#studentPet .pet-shop-hint,#studentPet .pet-tray-note{font-size:.82rem;color:#6b6259;line-height:1.4;margin:8px 0}
+#studentPet .pet-shop-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+#studentPet .pet-shop-tabs button{font-size:.8rem;background:#fff;border:1px solid #e8dccb;color:#735238;padding:7px 10px}
+#studentPet .pet-shop-tabs button[aria-pressed=true]{background:#d9f0e2;border-color:#94c9a7;color:#235b39}
+#studentPet .pet-shop-catalog{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:8px}
+#studentPet .pet-shop-item{display:flex;align-items:center;flex-direction:column;justify-content:space-between;text-align:center;gap:4px;padding:10px 6px;border-radius:12px;background:#fff;border:1px solid #eadfce;min-width:0}
+#studentPet .pet-shop-icon{display:grid;place-items:center;width:58px;height:58px;border-radius:14px;background:#fff4db;font-size:2rem}
+#studentPet .pet-shop-item strong{font-size:.87rem;overflow-wrap:anywhere}
+#studentPet .pet-shop-price{font-size:.75rem;color:#77603d}
+#studentPet .pet-shop-item button{width:100%;margin-top:5px;background:#e2f1e7;color:#235b39}
+#studentPet .pet-shop-feedback{font-size:.85rem;color:#247744;min-height:1em;margin:8px 0 0}
+#studentPet .pet-tray{margin:0 0 12px;border:1px solid #e5d7bd;padding:9px 10px;border-radius:14px;background:#fff9ed;color:#6d5632}
+#studentPet .pet-tray strong{font-size:.82rem}
+#studentPet .pet-tray-pieces{min-height:44px;background:#f5ead5;border-radius:50px;display:flex;align-items:center;gap:8px;overflow-x:auto;margin-top:5px;padding:7px 12px}
+#studentPet .pet-tray-empty{font-size:.79rem;color:#7a6b55}
+#studentPet .pet-tray-piece{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:.7rem;max-width:94px;text-align:center}
+#studentPet .pet-tray-icon{font-size:1.85rem}
+#studentPet .pet-tray-piece button{font-size:.7rem;background:#fff;padding:4px 7px}
