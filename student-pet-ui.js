@@ -4,16 +4,25 @@
  const icons=["💤","😴","😌","😊","💖"], colors=["#9b8acb","#eda456","#e5ca50","#a0c963","#54ba82"];
  const images=["tiefschlaf","muede","neutral","froehlich","uebergluecklich"].map(n=>"./assets/haustier/"+n+".webp");
  const escape=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
- function mount(root,client){
+ function mount(root,client,{compact=false}={}){
    if(root.dataset.mounted)return;
    root.dataset.mounted="1";
-   let uid=null,data=null,loading=false,generation=0,received=Date.now(),timer=null;
-   const show=(html)=>{root.innerHTML=html;root.hidden=false};
-   const hide=()=>{root.hidden=true;root.replaceChildren();data=null;uid=null;generation++};
+   let uid=null,data=null,loading=false,generation=0,received=Date.now(),timer=null,previewKey=null;
+   const show=(html)=>{const first=root.hidden;root.innerHTML=html;root.hidden=false;if(first&&!compact&&location.hash==="#studentPet")requestAnimationFrame(()=>root.scrollIntoView({block:"start"}));};
+   const hide=()=>{root.hidden=true;root.replaceChildren();data=null;uid=null;previewKey=null;generation++};
    function effectiveLeft(p){return p.secondsUntilLower==null?null:Math.max(0,p.secondsUntilLower-(data.paused?0:Math.floor((Date.now()-received)/1000)))}
    const statusText=p=>data.paused?"Dein Haustier macht gerade Ferien.":p.stage===0?"Dein Drache schläft tief und fest.":effectiveLeft(p)===0?"Zustand wird aktualisiert …":"Noch "+Math.ceil(effectiveLeft(p)/3600)+" Stunden bis „"+names[p.stage-1]+"“";
    function render(){
-    if(!data?.enabled){root.hidden=true;root.replaceChildren();return;}
+    if(!data?.enabled){root.hidden=true;root.replaceChildren();previewKey=null;return;}
+    if(compact){
+      const p=data.pet,s=p?.stage??0,key=JSON.stringify([p?.name,s,p?.balance,data.paused]);
+      if(!root.hidden&&previewKey===key)return;
+      previewKey=key;
+      const prev=root.querySelector('.pet-preview-image');
+      show('<a class="pet-preview-link" href="./konto.html?v=20261218-pet#studentPet"><img class="pet-preview-image" src="'+images[s]+'" alt="'+escape(names[s])+'"><span class="pet-preview-copy"><span class="pet-preview-title">Mein Haustier</span><strong>'+escape(p?.name||'Dein kleiner Drache')+'</strong><span class="pet-preview-status">'+(p?icons[s]+' '+names[s]:'Gib deinem Drachen einen Namen')+'</span></span><span class="pet-preview-right">'+(p?'<span class="pet-preview-coins">🪙 '+p.balance+'</span>':'')+'<span class="pet-preview-cta">'+(p?'Versorgen':'Aufnehmen')+' →</span></span></a>');
+      if(prev&&prev.getAttribute('src')===images[s])root.querySelector('.pet-preview-image').replaceWith(prev);
+      return;
+    }
     if(!data.pet){
       show('<h2>Dein Haustier</h2><div class="pet-picture"><img src="'+images[0]+'" alt="Ein schlafender kleiner Drache"></div><form class="pet-name-form"><label>Wie soll dein Drache heißen?<input name="name" required minlength="1" maxlength="24" autocomplete="off" placeholder="Gib deinem Drachen einen Namen"></label><button class="pet-primary" type="submit">Drache aufnehmen</button></form><p class="pet-note" aria-live="polite"></p>');
       root.querySelector("form").addEventListener("submit",e=>{e.preventDefault();const n=new FormData(e.target).get("name");if(String(n).trim())void act("create",String(n));});
@@ -66,12 +75,12 @@
    }
    function refresh(userId){if(!userId){hide();return;}if(uid!==userId){hide();uid=userId;}void act("get")}
    function tick(){
-    if(!uid||document.visibilityState==="hidden"||loading||data?.enabled===false)return;
+    if(!uid||document.visibilityState==="hidden"||loading||data?.enabled===false||(compact&&root.closest(".card.hidden")))return;
     if(data?.pet){const el=root.querySelector("[data-pet-countdown]");if(el)el.textContent=statusText(data.pet);
      const fill=root.querySelector('[aria-current="true"] .pet-track i');if(fill&&data.pet.stage>0)fill.style.width=Math.max(0,Math.min(100,effectiveLeft(data.pet)/data.pet.stageDurationSeconds*100))+"%";}
     if(!data||Date.now()-received>=30000||data.pet&&effectiveLeft(data.pet)===0)void act("get");
    }
-   document.addEventListener("visibilitychange",()=>{if(uid&&data?.enabled!==false&&document.visibilityState==="visible")void act("get")});
+   document.addEventListener("visibilitychange",()=>{if(uid&&data?.enabled!==false&&document.visibilityState==="visible"&&!(compact&&root.closest(".card.hidden")))void act("get")});
    client.auth.onAuthStateChange((_event,session)=>{if(!session)hide();else if(uid&&uid!==session.user.id)hide()});
    timer=setInterval(tick,1000);
    return {refresh,hide,destroy(){clearInterval(timer);hide()}};

@@ -30,3 +30,19 @@
 @keyframes petwash{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#studentPet *{transition:none!important;animation:none!important}}
 @media print{#studentPet{display:none!important}}
+
+/* Compact pet entry on the actual student home screen. */
+#studentPet.pet-compact{padding:0;margin:16px 0 18px;background:#fff9ef;border:1px solid #e8dccb;overflow:hidden}
+#studentPet .pet-preview-link{display:flex;align-items:center;gap:12px;padding:12px;text-decoration:none;color:#172033;min-width:0}
+#studentPet .pet-preview-link:focus-visible{outline:3px solid #0f766e;outline-offset:-3px;border-radius:20px}
+#studentPet .pet-preview-link:hover{background:#fff3dc}
+#studentPet .pet-preview-image{width:96px;height:96px;object-fit:contain;flex:0 0 96px;border-radius:12px}
+#studentPet .pet-preview-copy,#studentPet .pet-preview-right{display:flex;flex-direction:column;gap:5px}
+#studentPet .pet-preview-copy{flex:1;min-width:0;overflow-wrap:anywhere}
+#studentPet .pet-preview-title{font-size:.92rem;color:#765a3c;font-weight:700}
+#studentPet .pet-preview-copy strong{font-size:1.15rem;line-height:1.2}
+#studentPet .pet-preview-status{font-size:.85rem;color:#556274}
+#studentPet .pet-preview-right{align-items:flex-end;flex-shrink:0;gap:9px}
+#studentPet .pet-preview-coins{font-weight:750;white-space:nowrap;color:#755817}
+#studentPet .pet-preview-cta{padding:8px 11px;background:#e2f1e7;color:#235b39;border-radius:10px;font-size:.88rem;font-weight:750;white-space:nowrap}
+@media(max-width:480px){#studentPet .pet-preview-link{gap:7px;padding:8px}#studentPet .pet-preview-image{width:64px;height:72px;flex-basis:64px}#studentPet .pet-preview-copy strong{font-size:1rem}#studentPet .pet-preview-cta{font-size:.75rem;padding:7px}#studentPet .pet-preview-status{font-size:.75rem}}
