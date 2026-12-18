@@ -26,7 +26,7 @@
     const sh=data.shop, owned=ownedIds();
     return sh.catalog.filter(i=>i.category===shopCategory).map(i=>{
       const have=owned.has(i.id), can=sh.unlocked&&!have&&sh.bonusCoins>=i.price;
-      return '<div class="pet-shop-item"><span class="pet-shop-icon" aria-hidden="true">'+escape(i.icon)+'</span><strong>'+escape(i.title)+'</strong><span class="pet-shop-price">🪙 '+i.price+' · '+i.price*5+' Min.</span><button type="button" data-shop-action="buy" data-item="'+escape(i.id)+'"'+(can?'':' disabled')+'>'+(have?'Im Besitz':'Kaufen')+'</button></div>';
+      return '<div class="pet-shop-item"><span class="pet-shop-icon" aria-hidden="true">'+escape(i.icon)+'</span><strong>'+escape(i.title)+'</strong><span class="pet-shop-price">🪙 '+i.price+' '+(i.price===1?'Münze':'Münzen')+'</span><button type="button" data-shop-action="buy" data-item="'+escape(i.id)+'"'+(can?'':' disabled')+'>'+(have?'Im Besitz':'Kaufen')+'</button></div>';
     }).join("");
    }
    function shopHtml(){
@@ -35,7 +35,7 @@
     let hint=sh.unlocked?"Wähle ein Extra für deinen Drachen.":!p?"Nimm zuerst deinen Drachen auf.":data.paused?"Der Shop macht Ferien.":p.stage!==4?"Erst Wasser, Futter und den Kuschelelefanten vollständig versorgen.":"Erspiele mehr als 18 Münzen in dieser Woche.";
     let status=sh.unlocked?"Freigeschaltet":"🔒 Noch gesperrt";
     let last=sh.lastSales?.[0];
-    return '<section class="pet-shop" aria-label="Haustiershop"><div class="pet-shop-head"><div><h3>Haustiershop</h3><span class="pet-shop-locked">'+escape(status)+'</span></div><strong>🪙 '+sh.bonusCoins+' Extra</strong></div><p class="pet-shop-hint">'+escape(hint)+'<br>Extras gibt es für Lernzeit über 90 Minuten pro Woche.</p>'+
+    return '<section class="pet-shop" aria-label="Haustiershop"><div class="pet-shop-head"><div><h3>Haustiershop</h3><span class="pet-shop-locked">'+escape(status)+'</span></div><strong>🪙 '+sh.bonusCoins+' '+(sh.bonusCoins===1?'Extramünze':'Extramünzen')+'</strong></div><p class="pet-shop-hint">'+escape(hint)+'<br>Extras gibt es für Lernzeit über 90 Minuten pro Woche.</p>'+
       '<div class="pet-shop-tabs" role="group" aria-label="Shop-Rubriken">'+categories.map(c=>'<button type="button" data-shop-category="'+escape(c)+'" aria-pressed="'+(shopCategory===c)+'">'+escape(c)+'</button>').join("")+'</div><div class="pet-shop-catalog">'+shopCards()+'</div><p class="pet-shop-feedback" aria-live="polite"></p>'+
       (last?'<p class="pet-shop-hint">Zuletzt zurückverkauft: '+escape(last.title)+' · +'+last.coins+' 🪙 für die Grundversorgung.</p>':'')+'</section>';
    }
