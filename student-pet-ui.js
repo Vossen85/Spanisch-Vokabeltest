@@ -1,4 +1,4 @@
-/* Avanza Haustier – authenticated, course-gated pilot. No simulated credit. */
+/* Avanza Haustier – authenticated, account-gated pilot. No simulated credit. */
 (()=>{
  const names=["Tiefschlaf","Müde","Neutral","Fröhlich","Überglücklich"];
  const icons=["💤","😴","😌","😊","💖"], colors=["#9b8acb","#eda456","#e5ca50","#a0c963","#54ba82"];
@@ -58,7 +58,7 @@
         if(gen!==generation)return;
       }
       // Avoid replacing a name input while the student is typing.
-      if(action!=="get"||data.pet||!root.querySelector("form"))render();
+      if(action!=="get"||!root.querySelector("form")||!data.enabled||(data.pet&&!root.querySelector(".pet-header"))||(data.pet&&!root.querySelector("input:focus")))render();
       if(data.error)message(data.error);
       else if(action!=="get")message(wasWash?"Dein Elefant ist wieder sauber!":"Gespeichert.");
     }catch(e){if(gen===generation){if(data?.enabled){render();message("Verbindung unterbrochen. Versuche es gleich erneut.");}else root.hidden=true;}}
@@ -66,12 +66,12 @@
    }
    function refresh(userId){if(!userId){hide();return;}if(uid!==userId){hide();uid=userId;}void act("get")}
    function tick(){
-    if(!uid||document.visibilityState==="hidden"||loading)return;
+    if(!uid||document.visibilityState==="hidden"||loading||data?.enabled===false)return;
     if(data?.pet){const el=root.querySelector("[data-pet-countdown]");if(el)el.textContent=statusText(data.pet);
      const fill=root.querySelector('[aria-current="true"] .pet-track i');if(fill&&data.pet.stage>0)fill.style.width=Math.max(0,Math.min(100,effectiveLeft(data.pet)/data.pet.stageDurationSeconds*100))+"%";}
     if(!data||Date.now()-received>=30000||data.pet&&effectiveLeft(data.pet)===0)void act("get");
    }
-   document.addEventListener("visibilitychange",()=>{if(uid&&document.visibilityState==="visible")void act("get")});
+   document.addEventListener("visibilitychange",()=>{if(uid&&data?.enabled!==false&&document.visibilityState==="visible")void act("get")});
    client.auth.onAuthStateChange((_event,session)=>{if(!session)hide();else if(uid&&uid!==session.user.id)hide()});
    timer=setInterval(tick,1000);
    return {refresh,hide,destroy(){clearInterval(timer);hide()}};

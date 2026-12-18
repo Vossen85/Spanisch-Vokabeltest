@@ -1,8 +1,9 @@
--- Avanza Haustier pilot. Deliberately not applied to production by this branch.
--- Opt-in course settings; no existing learning records are changed.
+-- Avanza Haustier pilot: enabled only for one explicitly authorised student per course.
+-- No existing learning records are changed.
 create table public.student_pet_settings (
   course_id uuid primary key references public.teacher_courses(id) on delete cascade,
   enabled boolean not null default false,
+  pilot_student_id uuid references auth.users(id) on delete set null,
   paused_at timestamptz,
   paused_seconds bigint not null default 0 check(paused_seconds >= 0)
 );
@@ -77,7 +78,7 @@ language plpgsql set search_path='' as $$
 declare p public.student_pet_accounts; dt integer; delta integer; n integer;
 begin
  if new.last_ping_at<=old.last_ping_at or old.ended_at is not null then return new; end if;
- if not exists(select 1 from public.student_pet_settings s where s.course_id=new.course_id and s.enabled and s.paused_at is null) then return new; end if;
+ if not exists(select 1 from public.student_pet_settings s where s.course_id=new.course_id and s.enabled and s.pilot_student_id=new.student_user_id and s.paused_at is null) then return new; end if;
  select * into p from public.student_pet_accounts where student_user_id=new.student_user_id and course_id=new.course_id for update;
  if not found or new.started_at<p.created_at then return new; end if;
  -- Ignore stale/overlapping pings and clamp to elapsed server time.
@@ -98,6 +99,10 @@ begin
  update public.student_pet_accounts set balance=balance+n,remainder_seconds=p.remainder_seconds,last_session=new.id,last_credit_at=new.last_ping_at where student_user_id=p.student_user_id;
  if n>0 then insert into public.student_pet_coin_log(student_user_id,coins,session_id,created_at) values(p.student_user_id,n,new.id,new.last_ping_at); end if;
  return new;
+exception when others then
+ -- A pet feature error must never interrupt the established learning-time tracker.
+ raise warning 'Avanza Haustier coin credit failed (SQLSTATE %)', SQLSTATE;
+ return new;
 end $$;
 create trigger avanza_pet_coin_credit after update of active_seconds,last_ping_at,ended_at on public.student_activity_sessions for each row execute function public.pet_credit_activity();
 
@@ -109,7 +114,7 @@ begin
  select course_id into c from public.course_students where user_id=p_user and active;
  if not found then return jsonb_build_object('enabled',false); end if;
  select * into cfg from public.student_pet_settings where course_id=c;
- if not found or not cfg.enabled then return jsonb_build_object('enabled',false); end if;
+ if not found or not cfg.enabled or cfg.pilot_student_id is distinct from p_user then return jsonb_build_object('enabled',false); end if;
  t:=public.pet_clock(c,at_time);
  if p_action='create' then
   if p_name is null or char_length(btrim(p_name)) not between 1 and 24 then return jsonb_build_object('enabled',true,'error','Bitte gib deinem Drachen einen Namen.'); end if;
