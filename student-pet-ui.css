@@ -1,0 +1,32 @@
+#studentPet[hidden]{display:none!important}
+#studentPet{margin:18px 0;padding:16px;border:1px solid #e3e8ec;border-radius:20px;background:#fff;color:#172033}
+#studentPet .pet-header h2{margin:0 0 3px;overflow-wrap:anywhere}
+#studentPet .pet-sub,#studentPet .pet-foot,#studentPet .pet-note{font-size:.84rem;color:#64748b}
+#studentPet .pet-line{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#studentPet .pet-coins{font-size:1.35rem;white-space:nowrap}
+#studentPet .pet-picture{height:220px;background:#fff9ef;border-radius:15px;display:grid;place-items:center;margin:12px 0;overflow:hidden}
+#studentPet .pet-picture img{max-width:100%;max-height:210px;object-fit:contain}
+#studentPet .pet-segments{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:12px 0}
+#studentPet .pet-segment{text-align:center;min-width:0}
+#studentPet .pet-icon{display:block;font-size:1.35rem}
+#studentPet .pet-label{font-size:clamp(.53rem,2.1vw,.72rem);display:block;min-height:22px;overflow-wrap:anywhere}
+#studentPet .pet-track{height:10px;background:#e8eaf0;border-radius:8px;overflow:hidden}
+#studentPet .pet-segment .pet-track{height:17px}
+#studentPet .pet-track i{height:100%;display:block;border-radius:8px;transition:width .25s}
+#studentPet .pet-info{padding:10px 0;border-top:1px solid #e3e8ec;font-size:.88rem}
+#studentPet .pet-info span{display:block;font-size:.8rem;color:#64748b}
+#studentPet .pet-up{color:#247744}#studentPet .pet-down{color:#a8571b}
+#studentPet .pet-meter{margin:10px 0;font-size:.88rem}#studentPet .pet-meter .pet-track{margin-top:5px}
+#studentPet .pet-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+#studentPet button{font:inherit;font-weight:650;font-size:.84rem;background:#edf1f7;color:#233049;border-radius:10px;padding:10px 8px;cursor:pointer}
+#studentPet button.pet-primary{background:#e2f1e7;color:#235b39}#studentPet button:disabled{opacity:.5;cursor:default}
+#studentPet .pet-wide{grid-column:span 2}
+#studentPet .pet-name-form{display:grid;gap:8px}
+#studentPet input{text-transform:none}
+#studentPet .pet-details{margin:8px 0;font-size:.84rem}#studentPet .pet-details summary{cursor:pointer}
+#studentPet .pet-washing-indicator{display:none}
+#studentPet.pet-washing .pet-picture:after{content:"🫧 🐘 🫧";font-size:2rem;animation:petwash 1s linear infinite}
+#studentPet.pet-washing .pet-picture img{display:none}
+@keyframes petwash{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#studentPet *{transition:none!important;animation:none!important}}
+@media print{#studentPet{display:none!important}}
