@@ -5,7 +5,7 @@
  const images=["tiefschlaf","muede","neutral","froehlich","uebergluecklich"].map(n=>"./assets/haustier/"+n+".webp");
  const careIcon=filename=>'<img class="pet-care-icon" src="./assets/haustier/'+filename+'.webp" alt="">';
  const elephantIcon=careIcon("kuschelelefant"),waterIcon=careIcon("wassernapf"),foodIcon=careIcon("futternapf");
- const coinIcon='<img class="pet-coin-icon" src="./assets/haustier/drachenmuenze.webp" alt="">';
+ const coinIcon='<img class="pet-coin-icon" src="./assets/haustier/goldmuenze.webp" alt="">';
  const escape=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  function mount(root,client,{compact=false}={}){
    if(root.dataset.mounted)return;
@@ -63,7 +63,7 @@
       if(!root.hidden&&previewKey===key)return;
       previewKey=key;
       const prev=root.querySelector('.pet-preview-image');
-      show('<a class="pet-preview-link" href="./konto.html?v=20261219-coin#studentPet"><img class="pet-preview-image" src="'+images[s]+'" alt="'+escape(names[s])+'"><span class="pet-preview-copy"><span class="pet-preview-title">Mein Haustier</span><strong>'+escape(p?.name||'Dein kleiner Drache')+'</strong><span class="pet-preview-status">'+(p?icons[s]+' '+names[s]:'Gib deinem Drachen einen Namen')+'</span></span><span class="pet-preview-right">'+(p?'<span class="pet-preview-coins">'+coinIcon+' '+p.balance+'</span>':'')+'<span class="pet-preview-cta">'+(p?'Versorgen':'Aufnehmen')+' →</span></span></a>');
+      show('<a class="pet-preview-link" href="./konto.html?v=20261219-gold#studentPet"><img class="pet-preview-image" src="'+images[s]+'" alt="'+escape(names[s])+'"><span class="pet-preview-copy"><span class="pet-preview-title">Mein Haustier</span><strong>'+escape(p?.name||'Dein kleiner Drache')+'</strong><span class="pet-preview-status">'+(p?icons[s]+' '+names[s]:'Gib deinem Drachen einen Namen')+'</span></span><span class="pet-preview-right">'+(p?'<span class="pet-preview-coins">'+coinIcon+' '+p.balance+'</span>':'')+'<span class="pet-preview-cta">'+(p?'Versorgen':'Aufnehmen')+' →</span></span></a>');
       if(prev&&prev.getAttribute('src')===images[s])root.querySelector('.pet-preview-image').replaceWith(prev);
       return;
     }
