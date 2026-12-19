@@ -80,3 +80,7 @@
 #studentPet .pet-actions button{display:flex;align-items:center;justify-content:center;gap:8px;line-height:1.3}
 #studentPet .pet-actions .pet-care-icon{width:36px;height:36px}
 @media(max-width:420px){#studentPet .pet-actions button{gap:4px;padding:8px 5px}#studentPet .pet-actions .pet-care-icon{width:30px;height:30px}}
+
+#studentPet .pet-shop-icon.has-art{width:82px;height:82px;padding:3px;background:#fff9ed}
+#studentPet .pet-shop-icon.has-art img,#studentPet .pet-tray-icon.has-art img{display:block;width:100%;height:100%;object-fit:contain}
+#studentPet .pet-tray-icon.has-art{width:54px;height:54px}

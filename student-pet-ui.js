@@ -16,19 +16,24 @@
    const statusText=p=>data.paused?"Dein Haustier macht gerade Ferien.":p.stage===0?"Dein Drache schläft tief und fest.":effectiveLeft(p)===0?"Zustand wird aktualisiert …":"Noch "+Math.ceil(effectiveLeft(p)/3600)+" Stunden bis „"+names[p.stage-1]+"“";
 
    const categories=["Leckereien","Spielzeug","Kleidung","Accessoires","Kuscheltiere"];
+   const shopIllustrations={ball:"glitzerball",seifenblasen:"seifenblasen",baukloetze:"baukloetze"};
+   function shopIcon(item,cls){
+    const art=Object.prototype.hasOwnProperty.call(shopIllustrations,item.id)?shopIllustrations[item.id]:null;
+    return '<span class="'+cls+(art?' has-art':'')+'" aria-hidden="true">'+(art?'<img src="./assets/haustier/shop/'+art+'.webp" alt="">':escape(item.icon))+'</span>';
+   }
    const ownedIds=()=>new Set((data?.shop?.owned||[]).map(x=>x.id));
    function trayHtml(){
     if(!data?.shop||!data.pet)return "";
     const owned=ownedIds(), items=data.shop.catalog.filter(i=>owned.has(i.id));
     if(data.pet.stage!==4)return items.length?'<div class="pet-tray-note">Deine Extras liegen bereit, sobald dein Drache wieder überglücklich ist.</div>':"";
-    return '<div class="pet-tray"><strong>Meine Ablage</strong><div class="pet-tray-pieces">'+(items.length?items.map(i=>'<div class="pet-tray-piece"><span class="pet-tray-icon">'+escape(i.icon)+'</span><span>'+escape(i.title)+'</span>'+(i.consumable?'<button type="button" class="pet-treat" data-shop-action="consume" data-item="'+escape(i.id)+'">Naschen</button>':'')+'</div>').join(""):'<span class="pet-tray-empty">Hier sammeln sich deine Extras.</span>')+'</div></div>';
+    return '<div class="pet-tray"><strong>Meine Ablage</strong><div class="pet-tray-pieces">'+(items.length?items.map(i=>'<div class="pet-tray-piece">'+shopIcon(i,"pet-tray-icon")+'<span>'+escape(i.title)+'</span>'+(i.consumable?'<button type="button" class="pet-treat" data-shop-action="consume" data-item="'+escape(i.id)+'">Naschen</button>':'')+'</div>').join(""):'<span class="pet-tray-empty">Hier sammeln sich deine Extras.</span>')+'</div></div>';
    }
    function shopCards(){
     if(!data?.shop)return "";
     const sh=data.shop, owned=ownedIds();
     return sh.catalog.filter(i=>i.category===shopCategory).map(i=>{
       const have=owned.has(i.id), can=sh.unlocked&&!have&&sh.bonusCoins>=i.price;
-      return '<div class="pet-shop-item"><span class="pet-shop-icon" aria-hidden="true">'+escape(i.icon)+'</span><strong>'+escape(i.title)+'</strong><span class="pet-shop-price">🪙 '+i.price+' '+(i.price===1?'Münze':'Münzen')+'</span><button type="button" data-shop-action="buy" data-item="'+escape(i.id)+'"'+(can?'':' disabled')+'>'+(have?'Im Besitz':'Kaufen')+'</button></div>';
+      return '<div class="pet-shop-item">'+shopIcon(i,"pet-shop-icon")+'<strong>'+escape(i.title)+'</strong><span class="pet-shop-price">🪙 '+i.price+' '+(i.price===1?'Münze':'Münzen')+'</span><button type="button" data-shop-action="buy" data-item="'+escape(i.id)+'"'+(can?'':' disabled')+'>'+(have?'Im Besitz':'Kaufen')+'</button></div>';
     }).join("");
    }
    function shopHtml(){
