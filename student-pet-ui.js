@@ -17,7 +17,7 @@
    const statusText=p=>data.paused?"Dein Haustier macht gerade Ferien.":p.stage===0?"Dein Drache schläft tief und fest.":effectiveLeft(p)===0?"Zustand wird aktualisiert …":"Noch "+Math.ceil(effectiveLeft(p)/3600)+" Stunden bis „"+names[p.stage-1]+"“";
 
    const categories=["Leckereien","Spielzeug","Kleidung","Accessoires","Kuscheltiere"];
-   const shopIllustrations={ball:"glitzerball",seifenblasen:"seifenblasen",baukloetze:"baukloetze",schal:"regenbogenschal",muetze:"pudelmuetze",glitzerhausschuhe:"glitzerhausschuhe-flauschig",sonnenbrille:"herzbrille-blau",schleife:"rueckenschleife",kristallarmband:"kristallarmband-hell",erdbeeren:"erdbeerschaelchen",bonbons:"bonbons_kristallschale",lolly:"lolli_glas",cupcake:"cupcake_etagere",hase:"kuschelhase-flauschig",axolotl:"kuschelaxolotl-pfoetchen",erdferkel:"kuschelerdferkel-rosa"};
+   const shopIllustrations={ball:"glitzerball",seifenblasen:"seifenblasen",baukloetze:"baukloetze",schal:"regenbogenschal",muetze:"pudelmuetze",glitzerhausschuhe:"glitzerhausschuhe-flauschig",sonnenbrille:"herzbrille-blau",schleife:"rueckenschleife",kristallarmband:"kristallarmband-hell",erdbeeren:"erdbeerschaelchen",bonbons:"bonbons_kristallschale",lolly:"lolli_glas",cupcake:"cupcake_etagere",hase:"kuschelhase-flauschig",axolotl:"kuschelaxolotl-flausch",erdferkel:"kuschelerdferkel-sitzend"};
    function shopIcon(item,cls){
     const art=Object.prototype.hasOwnProperty.call(shopIllustrations,item.id)?shopIllustrations[item.id]:null;
     return '<span class="'+cls+(art?' has-art':'')+'" aria-hidden="true">'+(art?'<img src="./assets/haustier/shop/'+art+'.webp" alt="">':escape(item.icon))+'</span>';
@@ -63,7 +63,7 @@
       if(!root.hidden&&previewKey===key)return;
       previewKey=key;
       const prev=root.querySelector('.pet-preview-image');
-      show('<a class="pet-preview-link" href="./konto.html?v=20261219-pluesch-neu#studentPet"><img class="pet-preview-image" src="'+images[s]+'" alt="'+escape(names[s])+'"><span class="pet-preview-copy"><span class="pet-preview-title">Mein Haustier</span><strong>'+escape(p?.name||'Dein kleiner Drache')+'</strong><span class="pet-preview-status">'+(p?icons[s]+' '+names[s]:'Gib deinem Drachen einen Namen')+'</span></span><span class="pet-preview-right">'+(p?'<span class="pet-preview-coins">'+coinIcon+' '+p.balance+'</span>':'')+'<span class="pet-preview-cta">'+(p?'Versorgen':'Aufnehmen')+' →</span></span></a>');
+      show('<a class="pet-preview-link" href="./konto.html?v=20261219-pluesch-sitzend#studentPet"><img class="pet-preview-image" src="'+images[s]+'" alt="'+escape(names[s])+'"><span class="pet-preview-copy"><span class="pet-preview-title">Mein Haustier</span><strong>'+escape(p?.name||'Dein kleiner Drache')+'</strong><span class="pet-preview-status">'+(p?icons[s]+' '+names[s]:'Gib deinem Drachen einen Namen')+'</span></span><span class="pet-preview-right">'+(p?'<span class="pet-preview-coins">'+coinIcon+' '+p.balance+'</span>':'')+'<span class="pet-preview-cta">'+(p?'Versorgen':'Aufnehmen')+' →</span></span></a>');
       if(prev&&prev.getAttribute('src')===images[s])root.querySelector('.pet-preview-image').replaceWith(prev);
       return;
     }
