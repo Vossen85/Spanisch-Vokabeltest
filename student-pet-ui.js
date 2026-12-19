@@ -3,7 +3,8 @@
  const names=["Tiefschlaf","Müde","Neutral","Fröhlich","Überglücklich"];
  const icons=["💤","😴","😌","😊","💖"], colors=["#9b8acb","#eda456","#e5ca50","#a0c963","#54ba82"];
  const images=["tiefschlaf","muede","neutral","froehlich","uebergluecklich"].map(n=>"./assets/haustier/"+n+".webp");
- const elephantIcon='<img class="pet-elephant-icon" src="./assets/haustier/kuschelelefant.webp" alt="">';
+ const careIcon=filename=>'<img class="pet-care-icon" src="./assets/haustier/'+filename+'.webp" alt="">';
+ const elephantIcon=careIcon("kuschelelefant"),waterIcon=careIcon("wassernapf"),foodIcon=careIcon("futternapf");
  const escape=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  function mount(root,client,{compact=false}={}){
    if(root.dataset.mounted)return;
@@ -78,8 +79,8 @@
     '<details class="pet-details pet-rename"'+(renameOpen?' open':'')+'><summary>✏️ Namen ändern</summary><form class="pet-name-form"><label>Neuer Name<input name="name" maxlength="24" required value="'+escape(p.name)+'"></label><button type="submit">Speichern</button></form></details>'+
     '<div class="pet-picture"><img src="'+images[s]+'" alt="'+escape(names[s])+'er Drache"></div>'+trayHtml()+
     '<div class="pet-segments" aria-label="Zustandsbalken">'+bar+'</div><div class="pet-info pet-up"><strong>'+escape(up)+'</strong><span>'+escape(practice)+'</span></div><div class="pet-info pet-down"><strong data-pet-countdown>'+escape(statusText(p))+'</strong><span>Wenn du dein Haustier nicht weiter versorgst.</span></div>'+
-    meter("💧 Wasser",p.water,"#58ace0")+meter("🥣 Futter",p.food,"#eda456")+meter("Kuscheltier",p.elephantClean?6:0,"#e780b0",elephantIcon)+
-    '<div class="pet-actions"><button type="button" class="pet-primary" data-action="water"'+disabled(frozen||p.water===6||p.balance<1)+'>💧 Wasser geben · 1 🪙</button><button type="button" class="pet-primary" data-action="food"'+disabled(frozen||p.food===6||p.balance<1)+'>🥣 Füttern · 1 🪙</button><button type="button" class="pet-wide" data-action="elephant"'+disabled(frozen||p.water!==6||p.food!==6||p.balance<6||p.elephantClean)+'>'+elephantIcon+(p.elephantClean?"Kuschelelefant ist sauber":p.elephantOwned?"🫧 Kuscheltier waschen · 6 Münzen":"Kuschelelefant kaufen · 6 Münzen")+'</button></div>'+
+    meter("Wasser",p.water,"#58ace0",waterIcon)+meter("Futter",p.food,"#eda456",foodIcon)+meter("Kuscheltier",p.elephantClean?6:0,"#e780b0",elephantIcon)+
+    '<div class="pet-actions"><button type="button" class="pet-primary" data-action="water"'+disabled(frozen||p.water===6||p.balance<1)+'>'+waterIcon+'Wasser geben · 1 Münze</button><button type="button" class="pet-primary" data-action="food"'+disabled(frozen||p.food===6||p.balance<1)+'>'+foodIcon+'Füttern · 1 Münze</button><button type="button" class="pet-wide" data-action="elephant"'+disabled(frozen||p.water!==6||p.food!==6||p.balance<6||p.elephantClean)+'>'+elephantIcon+(p.elephantClean?"Kuschelelefant ist sauber":p.elephantOwned?"🫧 Kuscheltier waschen · 6 Münzen":"Kuschelelefant kaufen · 6 Münzen")+'</button></div>'+
     '<p class="pet-note" aria-live="polite"></p><p class="pet-foot">Pro 5 zusammenhängenden aktiven Lernminuten erhältst du automatisch eine Münze. Diese Woche: '+p.weeklyCoins+' 🪙.</p>'+shopHtml());
     if(prev&&prev.getAttribute("src")===images[s])root.querySelector(".pet-picture img").replaceWith(prev);
     root.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>void act(b.dataset.action)));
