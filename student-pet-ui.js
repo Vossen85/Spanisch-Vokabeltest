@@ -10,9 +10,9 @@
  function mount(root,client,{compact=false}={}){
    if(root.dataset.mounted)return;
    root.dataset.mounted="1";
-   let uid=null,data=null,loading=false,generation=0,received=Date.now(),timer=null,previewKey=null,shopCategory='Leckereien';
+   let uid=null,data=null,loading=false,generation=0,received=Date.now(),timer=null,previewKey=null,shopCategory='Leckereien',washSelected=false;
    const show=(html)=>{const first=root.hidden;root.innerHTML=html;root.hidden=false;if(first&&!compact&&location.hash==="#studentPet")requestAnimationFrame(()=>root.scrollIntoView({block:"start"}));};
-   const hide=()=>{root.hidden=true;root.replaceChildren();data=null;uid=null;previewKey=null;generation++};
+   const hide=()=>{root.hidden=true;root.replaceChildren();data=null;uid=null;previewKey=null;washSelected=false;generation++};
    function effectiveLeft(p){return p.secondsUntilLower==null?null:Math.max(0,p.secondsUntilLower-(data.paused?0:Math.floor((Date.now()-received)/1000)))}
    const statusText=p=>data.paused?"Dein Haustier macht gerade Ferien.":p.stage===0?"Dein Drache schläft tief und fest.":effectiveLeft(p)===0?"Zustand wird aktualisiert …":"Noch "+Math.ceil(effectiveLeft(p)/3600)+" Stunden bis „"+names[p.stage-1]+"“";
 
@@ -56,6 +56,31 @@
     bindShopActions(root);
    }
    function bindShopActions(el){if(!el)return;el.querySelectorAll("[data-shop-action]").forEach(b=>b.onclick=()=>void act(b.dataset.shopAction,undefined,b.dataset.item));}
+   function washReady(p){return !!(p?.elephantOwned&&!p.elephantClean&&!data.paused&&p.water===6&&p.food===6&&p.balance>=6);}
+   function washHtml(p){
+     if(!p.elephantOwned)return "";
+     const can=washReady(p), selected=can&&washSelected;
+     const hint=p.elephantClean?"Dein Kuschelelefant ist sauber.":data.paused?"Dein Haustier macht gerade Ferien.":p.water!==6||p.food!==6?"Versorge zuerst Wasser und Futter.":p.balance<6?"Noch "+(6-p.balance)+" Münzen bis zur nächsten Wäsche.":selected?"Tippe auf die Waschmaschine, um die Wäsche zu starten.":"Tippe den Elefanten an oder ziehe ihn in die Waschmaschine.";
+     return '<section class="pet-wash-station'+(selected?' pet-wash-selected':'')+(p.elephantClean?' pet-wash-clean':'')+'" aria-label="Kuschelelefant waschen"><div class="pet-wash-head"><strong>Waschmaschine</strong><span>'+coinIcon+' 6 Münzen</span></div><div class="pet-wash-scene"><button type="button" class="pet-wash-plush" data-wash-plush aria-pressed="'+selected+'" aria-label="Kuschelelefant auswählen" draggable="'+can+'"'+(can?'':' disabled')+'>'+elephantIcon+'<span>Kuschelelefant</span></button><span class="pet-wash-arrow" aria-hidden="true">→</span><button type="button" class="pet-wash-machine" data-wash-machine aria-label="Kuschelelefant waschen, 6 Münzen"'+(selected?'':' disabled')+'><span class="pet-wash-machine-art"><img class="pet-wash-machine-img" src="./assets/haustier/waschmaschine.webp" alt=""><span class="pet-wash-drum" aria-hidden="true">'+elephantIcon+'<i></i><i></i><i></i></span></span><span>Waschen</span></button></div><p class="pet-wash-status" aria-live="polite">'+escape(hint)+'</p></section>';
+   }
+   function bindWash(){
+     const station=root.querySelector(".pet-wash-station");
+     if(!station)return;
+     const plush=station.querySelector("[data-wash-plush]"),machine=station.querySelector("[data-wash-machine]"),hint=station.querySelector(".pet-wash-status");
+     const select=()=>{
+       if(loading||!washReady(data?.pet))return;
+       washSelected=true;
+       station.classList.add("pet-wash-selected");
+       plush.setAttribute("aria-pressed","true");machine.disabled=false;
+       hint.textContent="Tippe auf die Waschmaschine, um die Wäsche zu starten.";
+     };
+     const start=()=>{if(!loading&&washSelected&&washReady(data?.pet))void act("elephant");};
+     plush.addEventListener("click",select);
+     plush.addEventListener("dragstart",e=>{if(loading||!washReady(data?.pet)){e.preventDefault();return;}select();e.dataTransfer.setData("text/plain","avanza-wash-elephant");e.dataTransfer.effectAllowed="move";});
+     machine.addEventListener("click",start);
+     machine.addEventListener("dragover",e=>{if(washSelected&&washReady(data?.pet)){e.preventDefault();e.dataTransfer.dropEffect="move";}});
+     machine.addEventListener("drop",e=>{if(e.dataTransfer.getData("text/plain")==="avanza-wash-elephant"){e.preventDefault();start();}});
+   }
    function render(){
     if(!data?.enabled){root.hidden=true;root.replaceChildren();previewKey=null;return;}
     if(compact){
@@ -63,7 +88,7 @@
       if(!root.hidden&&previewKey===key)return;
       previewKey=key;
       const prev=root.querySelector('.pet-preview-image');
-      show('<a class="pet-preview-link" href="./konto.html?v=20261219-erdferkel-altrosa#studentPet"><img class="pet-preview-image" src="'+images[s]+'" alt="'+escape(names[s])+'"><span class="pet-preview-copy"><span class="pet-preview-title">Mein Haustier</span><strong>'+escape(p?.name||'Dein kleiner Drache')+'</strong><span class="pet-preview-status">'+(p?icons[s]+' '+names[s]:'Gib deinem Drachen einen Namen')+'</span></span><span class="pet-preview-right">'+(p?'<span class="pet-preview-coins">'+coinIcon+' '+p.balance+'</span>':'')+'<span class="pet-preview-cta">'+(p?'Versorgen':'Aufnehmen')+' →</span></span></a>');
+      show('<a class="pet-preview-link" href="./konto.html?v=20261219-waschmaschine#studentPet"><img class="pet-preview-image" src="'+images[s]+'" alt="'+escape(names[s])+'"><span class="pet-preview-copy"><span class="pet-preview-title">Mein Haustier</span><strong>'+escape(p?.name||'Dein kleiner Drache')+'</strong><span class="pet-preview-status">'+(p?icons[s]+' '+names[s]:'Gib deinem Drachen einen Namen')+'</span></span><span class="pet-preview-right">'+(p?'<span class="pet-preview-coins">'+coinIcon+' '+p.balance+'</span>':'')+'<span class="pet-preview-cta">'+(p?'Versorgen':'Aufnehmen')+' →</span></span></a>');
       if(prev&&prev.getAttribute('src')===images[s])root.querySelector('.pet-preview-image').replaceWith(prev);
       return;
     }
@@ -86,12 +111,13 @@
     '<div class="pet-picture"><img src="'+images[s]+'" alt="'+escape(names[s])+'er Drache"></div>'+trayHtml()+
     '<div class="pet-segments" aria-label="Zustandsbalken">'+bar+'</div><div class="pet-info pet-up"><strong>'+escape(up)+'</strong><span>'+escape(practice)+'</span></div><div class="pet-info pet-down"><strong data-pet-countdown>'+escape(statusText(p))+'</strong><span>Wenn du dein Haustier nicht weiter versorgst.</span></div>'+
     meter("Wasser",p.water,"#58ace0",waterIcon)+meter("Futter",p.food,"#eda456",foodIcon)+meter("Kuscheltier",p.elephantClean?6:0,"#e780b0",elephantIcon)+
-    '<div class="pet-actions"><button type="button" class="pet-primary" data-action="water"'+disabled(frozen||p.water===6||p.balance<1)+'>'+waterIcon+'<span>Wasser geben · '+coinIcon+' 1 Münze</span></button><button type="button" class="pet-primary" data-action="food"'+disabled(frozen||p.food===6||p.balance<1)+'>'+foodIcon+'<span>Füttern · '+coinIcon+' 1 Münze</span></button><button type="button" class="pet-wide" data-action="elephant"'+disabled(frozen||p.water!==6||p.food!==6||p.balance<6||p.elephantClean)+'>'+elephantIcon+'<span>'+(p.elephantClean?"Kuschelelefant ist sauber":(p.elephantOwned?"🫧 Kuscheltier waschen · ":"Kuschelelefant kaufen · ")+coinIcon+" 6 Münzen")+'</span></button></div>'+
+    '<div class="pet-actions"><button type="button" class="pet-primary" data-action="water"'+disabled(frozen||p.water===6||p.balance<1)+'>'+waterIcon+'<span>Wasser geben · '+coinIcon+' 1 Münze</span></button><button type="button" class="pet-primary" data-action="food"'+disabled(frozen||p.food===6||p.balance<1)+'>'+foodIcon+'<span>Füttern · '+coinIcon+' 1 Münze</span></button>'+(!p.elephantOwned?'<button type="button" class="pet-wide" data-action="elephant"'+disabled(frozen||p.water!==6||p.food!==6||p.balance<6)+'>'+elephantIcon+'<span>Kuschelelefant kaufen · '+coinIcon+' 6 Münzen</span></button>':'')+'</div>'+washHtml(p)+
     '<p class="pet-note" aria-live="polite"></p><p class="pet-foot">Pro 5 zusammenhängenden aktiven Lernminuten erhältst du automatisch eine Münze. Diese Woche: '+p.weeklyCoins+' '+coinIcon+'.</p>'+shopHtml());
     if(prev&&prev.getAttribute("src")===images[s])root.querySelector(".pet-picture img").replaceWith(prev);
     root.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>void act(b.dataset.action)));
     root.querySelector("form").addEventListener("submit",e=>{e.preventDefault();void act("rename",String(new FormData(e.target).get("name")))});
     bindShop();
+    bindWash();
    }
    function message(text){const n=root.querySelector(".pet-note");if(n)n.textContent=text||"";}
    async function act(action,name,item){
@@ -108,9 +134,15 @@
       data=r.data;received=Date.now();
       if(wasWash&&!data.error&&data.pet?.elephantClean){
         message("🫧 Der Elefant wird gewaschen …");
-        root.classList.add("pet-washing");
-        await new Promise(resolve=>setTimeout(resolve,2500));
-        root.classList.remove("pet-washing");
+        washSelected=false;
+        const station=root.querySelector(".pet-wash-station");
+        if(station){
+          station.classList.add("pet-wash-active");
+          station.classList.remove("pet-wash-selected");
+          const status=station.querySelector(".pet-wash-status");if(status)status.textContent="Der Elefant wird gewaschen …";
+          await new Promise(resolve=>setTimeout(resolve,2500));
+          station.classList.remove("pet-wash-active");
+        }
         if(gen!==generation)return;
       }
       // Avoid replacing a name input while the student is typing.

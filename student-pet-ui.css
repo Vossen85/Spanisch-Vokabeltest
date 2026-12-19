@@ -91,3 +91,31 @@
 #studentPet .pet-shop-head .pet-coin-icon{width:25px;height:25px;vertical-align:middle}
 #studentPet .pet-shop-price .pet-coin-icon{width:21px;height:21px;vertical-align:middle}
 #studentPet .pet-actions .pet-coin-icon{width:20px;height:20px;vertical-align:middle}
+
+/* Interactive washing station; the dragon's original animation stays visible. */
+#studentPet .pet-wash-station{margin:12px 0;padding:12px;border:1px solid #e5e9e9;border-radius:16px;background:#f3fbf9;color:#315b57}
+#studentPet .pet-wash-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.95rem}
+#studentPet .pet-wash-head span{font-size:.82rem;color:#806233;font-weight:650}
+#studentPet .pet-wash-scene{display:flex;align-items:center;justify-content:center;gap:clamp(6px,3vw,24px);margin:6px auto 0}
+#studentPet .pet-wash-plush,#studentPet .pet-wash-machine{display:flex;flex-direction:column;align-items:center;gap:3px;background:transparent;padding:5px;border:2px solid transparent;line-height:1.2;color:#315b57;max-width:48%}
+#studentPet .pet-wash-plush:disabled,#studentPet .pet-wash-machine:disabled{opacity:1;color:#55756e;cursor:default}
+#studentPet .pet-wash-plush .pet-care-icon{width:clamp(65px,18vw,116px);height:clamp(65px,18vw,116px);pointer-events:none}
+#studentPet .pet-wash-machine-art{width:clamp(100px,28vw,170px);aspect-ratio:1;position:relative;display:block}
+#studentPet .pet-wash-machine-img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#studentPet .pet-wash-arrow{font-size:1.6rem;color:#a8c9c4}
+#studentPet .pet-wash-selected .pet-wash-plush{border-color:#85bfb6;background:#e2f5ef}
+#studentPet .pet-wash-selected .pet-wash-machine{border-color:#8acbc0;background:#e4f8f3}
+#studentPet .pet-wash-status{font-size:.82rem;margin:6px 0 0;text-align:center;min-height:1.1em;color:#3b625b}
+#studentPet .pet-wash-clean{background:#f8fbf9}
+#studentPet .pet-wash-clean .pet-wash-status{color:#247744;font-weight:650}
+#studentPet .pet-wash-drum{display:none;position:absolute;left:48.6%;top:55.5%;transform:translate(-50%,-50%);width:40%;aspect-ratio:1;border-radius:50%;overflow:hidden;pointer-events:none;align-items:center;justify-content:center}
+#studentPet .pet-wash-drum .pet-care-icon{width:100%;height:100%;max-width:100%;object-fit:contain;animation:avanzaDrum 1.15s linear infinite;opacity:.9}
+#studentPet .pet-wash-active .pet-wash-drum{display:flex}
+#studentPet .pet-wash-active .pet-wash-plush .pet-care-icon{visibility:hidden}
+#studentPet .pet-wash-drum i{width:21%;aspect-ratio:1;position:absolute;border-radius:50%;background:#c9f8ff66;border:1px solid #fff9;box-shadow:inset 1px 2px 3px #fff9;animation:avanzaBubble 1.15s ease-in-out infinite}
+#studentPet .pet-wash-drum i:nth-of-type(1){left:10%;bottom:16%}
+#studentPet .pet-wash-drum i:nth-of-type(2){left:70%;bottom:35%;width:14%;animation-delay:.2s}
+#studentPet .pet-wash-drum i:nth-of-type(3){left:40%;bottom:4%;animation-delay:.45s}
+@keyframes avanzaDrum{to{transform:rotate(360deg)}}
+@keyframes avanzaBubble{0%{transform:translateY(12px);opacity:.2}50%{opacity:1}100%{transform:translateY(-28px);opacity:.15}}
+@media(prefers-reduced-motion:reduce){#studentPet .pet-wash-drum *{animation:none!important}}
