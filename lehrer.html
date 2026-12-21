@@ -1982,14 +1982,14 @@
         ];
       }).join("");
       return '<table class="rubric"><thead><tr><th>Aufgabe</th><th>Bewertungskriterium / Lösung</th><th>Maximal</th></tr></thead><tbody>'+rows+'</tbody></table>'+
-        '<p class="rubric-note">Vokabelaufgaben zählen jeweils 1 Punkt. Bei Grammatikaufgaben zählen die Bedeutung und jede geforderte Verbform jeweils 1 Punkt.</p>';
+        '<p class="rubric-note">Bei Vokabelaufgaben: Vollständig richtig: 1 Punkt. Genau ein kleiner Fehler (Artikel, Verbindungswort, Akzent oder Groß-/Kleinschreibung): 0,5 Punkte. Zwei oder mehr kleine Fehler, ein falsch geschriebenes Hauptwort oder eine fehlende Antwort: 0 Punkte. Bei Grammatikaufgaben zählen die Bedeutung und jede geforderte Verbform jeweils 1 Punkt.</p>';
     }
     const rows=questions.map(q=>{
       const answers=Array.isArray(q.accepted_answers_snapshot)?q.accepted_answers_snapshot:[];
       return '<tr><td>'+esc(q.position)+'. '+esc(q.source_snapshot)+'</td><td><strong>'+esc(answers.join(" / "))+'</strong></td><td>1 P.</td></tr>';
     }).join("");
     return '<table class="rubric"><thead><tr><th>Aufgabe</th><th>Erwartete Lösung(en)</th><th>Maximal</th></tr></thead><tbody>'+rows+'</tbody></table>'+
-      '<p class="rubric-note">Vollständig richtige Lösung: 1 Punkt. Ein Fehler nur bei Akzent oder Groß-/Kleinschreibung: 0,5 Punkte. Sonstige falsche oder fehlende Antwort: 0 Punkte.</p>';
+      '<p class="rubric-note">Vollständig richtig: 1 Punkt. Genau ein kleiner Fehler (Artikel, Verbindungswort, Akzent oder Groß-/Kleinschreibung): 0,5 Punkte. Zwei oder mehr kleine Fehler, ein falsch geschriebenes Hauptwort oder eine fehlende Antwort: 0 Punkte.</p>';
   }
 
   function createdTestHtml(solutionOnly,includeSolutions=false,item=createdTestDocument){
@@ -2866,7 +2866,7 @@
         ? [{label:"Spanische Übersetzung",typed:p.translation||"",expected:expected.join(" / ")}]
         : [{label:"Deutsche Bedeutung",typed:p.translation||"",expected:expected[0]||""},...labels.map((lab,i)=>({label:lab,typed:p.forms?.[i]||"",expected:expected[i+1]||""}))];
       const effectivePoints=parts.map((part,index)=>{
-        const auto=grammarReviewAutoPoint(part.typed,part.expected);
+        const auto=isVocab?Number(a.teacher_points??a.auto_points??0):grammarReviewAutoPoint(part.typed,part.expected);
         return Object.prototype.hasOwnProperty.call(adjustments,String(index))?Number(adjustments[String(index)]):auto;
       });
       const total=effectivePoints.reduce((sum,pt)=>sum+n(pt),0);
@@ -2921,21 +2921,21 @@
         ? [{label:"Spanische Übersetzung",typed:response.translation||"",expected:expected.join(" / ")}]
         : [{label:"Deutsche Bedeutung",typed:response.translation||"",expected:expected[0]||""},...labels.map((label,index)=>({label,typed:response.forms?.[index]||"",expected:expected[index+1]||""}))];
       const rows=parts.map((part,index)=>{
-        const auto=grammarReviewAutoPoint(part.typed,part.expected);
+        const auto=isVocab?Number(a.teacher_points??a.auto_points??0):grammarReviewAutoPoint(part.typed,part.expected);
         const points=Object.prototype.hasOwnProperty.call(adjustments,String(index))?Number(adjustments[String(index)]):auto;
         const status=Object.prototype.hasOwnProperty.call(adjustments,String(index))?"*":"";
         const answerClass=points>=1?"answer-good":points>0?"answer-partial":"answer-bad";
         return "<tr><td>"+esc(part.label)+"</td><td class='"+answerClass+"'>"+esc(part.typed||"—")+"</td><td>"+esc(part.expected||"—")+"</td><td>"+grammarReviewPointText(points)+" / 1"+status+"</td></tr>";
       }).join("");
       const total=parts.reduce((sum,part,index)=>{
-        const auto=grammarReviewAutoPoint(part.typed,part.expected);
+        const auto=isVocab?Number(a.teacher_points??a.auto_points??0):grammarReviewAutoPoint(part.typed,part.expected);
         return sum+(Object.prototype.hasOwnProperty.call(adjustments,String(index))?Number(adjustments[String(index)]):auto);
       },0);
       const topic=[m.topicGroup,m.topicTitle].filter(Boolean).join(" · ");
       return "<section class='question'><h2>Aufgabe "+esc(q.position||"")+" · "+esc(q.source_snapshot||"")+"</h2>"+
         (topic?"<p class='topic'>"+esc(topic)+"</p>":"")+
         "<table><thead><tr><th>Teil</th><th>Schülerantwort</th><th>Lösung</th><th>Punkte</th></tr></thead><tbody>"+rows+"</tbody></table>"+
-        "<p class='question-total'>Aufgabe: "+grammarReviewPointText(total)+" / "+expected.length+" P.</p></section>";
+        "<p class='question-total'>Aufgabe: "+grammarReviewPointText(total)+" / "+(isVocab?1:expected.length)+" P.</p></section>";
     }).join("");
     const questionGrid="<div class='question-grid'>"+sections+"</div>";
         const gradingRows=[
@@ -3032,7 +3032,7 @@ const html="<!doctype html><html lang='de'><head><meta charset='utf-8'><title>Ko
         '<div class="answer-head"><div><div class="tiny">Aufgabe '+esc(q.position||"")+'</div>'+
         '<div class="answer-prompt">'+esc(q.source_snapshot||"")+'</div></div>'+
         '<div class="'+(effective===1?"correct":effective===0.5?"manual":"wrong")+'">'+
-          (effective===1?"1 Punkt – richtig":effective===0.5?"0,5 Punkt – Akzent/Groß-Kleinschreibung":"0 Punkte – falsch")+
+          (effective===1?"1 Punkt – richtig":effective===0.5?"0,5 Punkt – teilrichtig":"0 Punkte – falsch")+
         '</div></div>'+
         '<div class="answer-text"><strong>Antwort:</strong> '+esc(a.response_text||"—")+'</div>'+
         '<div class="answer-solution"><strong>Hinterlegte Lösung:</strong> '+esc(solutions)+'</div>'+
