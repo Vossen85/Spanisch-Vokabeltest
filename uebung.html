@@ -290,6 +290,7 @@
   <section id="portalCard" class="card">
     <h1>Spanisch – Lernen & Testen</h1>
     <p class="sub">Was möchtest du üben?</p>
+    <div id="portalQuarterGrades" hidden aria-live="polite"></div>
     <section id="studentPet" class="pet-compact" hidden aria-label="Mein Haustier"></section>
     <section id="weeklyPlanner" class="weekly-planner" aria-labelledby="weeklyPlannerTitle">
       <div class="weekly-planner-heading">
@@ -685,7 +686,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="./student-auth.js?v=20261210-1"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
-<script src="./student-quarter-ui.js?v=20261221-time-quarter"></script>
+<script src="./student-quarter-ui.js?v=20261221-portal-grades"></script>
 <script src="./student-pet-ui.js?v=24"></script>
 <script>
   const SUPABASE_URL="https://jzolxrqrrljwpmjbdxmo.supabase.co";
@@ -696,6 +697,7 @@
 
   const $=id=>document.getElementById(id);
   const studentPetPreview=window.AvanzaPet?.mount($("studentPet"),studentClient,{compact:true});
+  const portalQuarterGrades=window.AvznaQuarterUI?.mountSummary?.($("portalQuarterGrades"),studentClient,{isVisible:()=>!$("portalCard").classList.contains("hidden")});
 
   let catalog=[];
   let questions=[];
@@ -1130,12 +1132,13 @@
     const el=$,msg=el("studentAccountMsg");
     let session;
     try{session=await window.AvanzaAuth.readSession(studentClient);}
-    catch(error){studentPetPreview?.hide();studentAccountProfile=null;el("studentLoggedIn").classList.add("hidden");el("guestAccountLink").classList.add("hidden");msg.textContent="Verbindung zum Schülerkonto unterbrochen. Deine Anmeldung wird beim nächsten Verbindungsaufbau erneut geprüft.";msg.className="msg show err";return;}
-    if(!session){studentPetPreview?.hide();studentAccountProfile=null;el("studentLoggedIn").classList.add("hidden");el("guestAccountLink").classList.remove("hidden");void loadWeeklyPlanner();if(PERSONALIZED_MODE){msg.textContent="Auf diesem Gerät ist keine gültige Anmeldung gespeichert. Bitte melde dich erneut an.";msg.className="msg show err";const link=document.createElement("a");link.href="konto.html?v=20261210-1";link.textContent=" Mit Schülercode anmelden";msg.appendChild(link);}return;}
+    catch(error){studentPetPreview?.hide();portalQuarterGrades?.clear();studentAccountProfile=null;el("studentLoggedIn").classList.add("hidden");el("guestAccountLink").classList.add("hidden");msg.textContent="Verbindung zum Schülerkonto unterbrochen. Deine Anmeldung wird beim nächsten Verbindungsaufbau erneut geprüft.";msg.className="msg show err";return;}
+    if(!session){studentPetPreview?.hide();portalQuarterGrades?.clear();studentAccountProfile=null;el("studentLoggedIn").classList.add("hidden");el("guestAccountLink").classList.remove("hidden");void loadWeeklyPlanner();if(PERSONALIZED_MODE){msg.textContent="Auf diesem Gerät ist keine gültige Anmeldung gespeichert. Bitte melde dich erneut an.";msg.className="msg show err";const link=document.createElement("a");link.href="konto.html?v=20261210-1";link.textContent=" Mit Schülercode anmelden";msg.appendChild(link);}return;}
     try{
       const me=await window.AvanzaAuth.profile(studentClient,session.user.id);
       studentAccountProfile=me;PERSONALIZED_MODE=true;
       studentPetPreview?.refresh(session.user.id);
+      void portalQuarterGrades?.show(session.user.id);
       el("studentAccountName").textContent=(me.courseName||"Kurs")+" · Schüler "+me.studentNumber;
       el("studentLoggedIn").classList.remove("hidden");el("guestAccountLink").classList.add("hidden");
       msg.textContent="";msg.className="msg";
@@ -1143,14 +1146,14 @@
       notice.innerHTML=weekly?'<strong>Wochenziel:</strong> '+Number(weekly.required_minutes||0)+' Minuten'+(weekly.topic_notes?'<br>Themen: '+htmlSafe(weekly.topic_notes):''):'Für diese Woche ist kein Wochenziel eingetragen.';
       void loadWeeklyPlanner();if(!el("testsChoiceCard").classList.contains("hidden"))void loadStudentTestHistory();
     }catch(error){
-      studentPetPreview?.hide();studentAccountProfile=null;el("studentLoggedIn").classList.add("hidden");el("guestAccountLink").classList.add("hidden");
+      studentPetPreview?.hide();portalQuarterGrades?.clear();studentAccountProfile=null;el("studentLoggedIn").classList.add("hidden");el("guestAccountLink").classList.add("hidden");
       msg.textContent="Dein Schülerkonto ist momentan nicht erreichbar. Deine Anmeldung wurde nicht gelöscht. Bitte prüfe die Verbindung.";msg.className="msg show err";
       const retry=document.createElement("button");retry.type="button";retry.className="secondary";retry.textContent="Erneut versuchen";retry.addEventListener("click",()=>void refreshStudentAccount());msg.appendChild(retry);
     }
   });
   window.AvanzaAuth.onReconnect(refreshStudentAccount);
     $("studentLogoutBtn").addEventListener("click",async()=>{
-    studentPetPreview?.hide();await studentClient.auth.signOut({scope:"local"});studentAccountProfile=null;location.href="konto.html?v=20261107-2";
+    studentPetPreview?.hide();portalQuarterGrades?.clear();await studentClient.auth.signOut({scope:"local"});studentAccountProfile=null;location.href="konto.html?v=20261107-2";
   });
   studentClient.auth.onAuthStateChange(()=>setTimeout(()=>void refreshStudentAccount(),0));
   window.addEventListener("pageshow",event=>{if(event.persisted)void refreshStudentAccount()});
@@ -2714,6 +2717,7 @@
     stopTimers();
     void refreshStudentAccount();
     $("portalCard").classList.remove("hidden");
+    void portalQuarterGrades?.refresh();
     $("grammarChoiceCard").classList.add("hidden");
     $("testsChoiceCard").classList.add("hidden");
     $("openTestsBtn").setAttribute("aria-expanded","false");
