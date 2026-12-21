@@ -19,6 +19,8 @@ export function automaticTimePeriod(year,quarter,date){
 function schoolYear(date){const y=Number(String(date).slice(0,4));return Number(String(date).slice(5,7))>=8?y:y-1}
 
 function average(values){return values.length?values.reduce((a,b)=>a+b,0)/values.length:null}
+function weightOf(test){const w=Number(test?.grade_weight);return Number.isInteger(w)&&w>=1&&w<=3?w:1}
+function addWeighted(xs,value,weight){if(value!==null&&value!==undefined)for(let i=0;i<weight;i++)xs.push(Number(value))}
 
 function combinedPoints(questions,answers){const byId=new Map(answers.map(a=>[String(a.question_id),Number(a.teacher_points??a.auto_points??0)]));const totals={vocab:[0,0],grammar:[0,0]};for(const q of questions){const k=q.question_meta?.kind==="vocab"?"vocab":"grammar";totals[k][0]+=byId.get(String(q.id))||0;totals[k][1]+=k==="vocab"?1:Math.max(1,q.accepted_answers_snapshot?.length||0)}return Object.fromEntries(Object.entries(totals).map(([k,[p,m]])=>[k,m?pointsForPercent(Math.round(p/m*1000)/10):null]))}
 
@@ -260,7 +262,7 @@ export function installQuarterReports({supabase,esc,fmtDate,weekMonday,localMond
 
  function makeTestPanel(target,fixed){
   const root=document.createElement("details");root.className="qreport";
-  root.innerHTML='<summary>Quartalsordner – Testnoten</summary><p class="qnote">Diese Übersicht umfasst automatisch alle Tests in diesem Quartalsordner.</p><p class="qnote">Gesamtnote: 50 % Vokabeln und 50 % Grammatik.</p><div class="qactions"><button type="button" class="primary qload">Auswertung anzeigen</button><button type="button" class="secondary qprint" disabled>PDF / Drucken</button></div><div class="qstatus" role="status"></div><div class="qresult"></div>';
+  root.innerHTML='<summary>Quartalsordner – Testnoten</summary><p class="qnote">Diese Übersicht umfasst automatisch alle Tests in diesem Quartalsordner.</p><p class="qnote">Die Gewichte und Berechnungsart aus deinem Account werden berücksichtigt.</p><div class="qactions"><button type="button" class="primary qload">Auswertung anzeigen</button><button type="button" class="secondary qprint" disabled>PDF / Drucken</button></div><div class="qstatus" role="status"></div><div class="qresult"></div>';
   target.prepend(root);
   let print=null,version=0,loaded=false;
   const status=node(root,".qstatus"),result=node(root,".qresult"),printBtn=node(root,".qprint"),loadBtn=node(root,".qload");
@@ -272,10 +274,10 @@ export function installQuarterReports({supabase,esc,fmtDate,weekMonday,localMond
   async function testsReport(){
    const k=validKey(),from=k.school_year+"-08-01",to=(k.school_year+1)+"-08-01";
 
-   const tests=await paged(()=>supabase.from("tests").select("id,title,test_date,test_type,status,question_count,duration_minutes,created_at").is("makeup_of",null).eq("course_id",k.course_id).eq("quarter_number",k.quarter_number).gte("test_date",from).lt("test_date",to).order("test_date").order("created_at").order("id"));
+   const tests=await paged(()=>supabase.from("tests").select("id,title,test_date,test_type,status,question_count,duration_minutes,created_at,grade_weight").is("makeup_of",null).eq("course_id",k.course_id).eq("quarter_number",k.quarter_number).gte("test_date",from).lt("test_date",to).order("test_date").order("created_at").order("id"));
    const usable=tests.filter(t=>t.status!=="draft");
    if(!usable.length)return {html:"<p>Noch keine Tests in diesem Quartalsordner.</p>",printable:false};
-   const fresh=await edge("teacher-courses",{action:"list"});
+   const [fresh,{data:settings,error:settingsError}]=await Promise.all([edge("teacher-courses",{action:"list"}),supabase.from("teacher_test_weight_settings").select("calculation_mode").maybeSingle()]);if(settingsError)throw settingsError;const direct=settings?.calculation_mode==="test_average";
    const students=(fresh.students||[]).filter(s=>s.course_id===k.course_id).sort((a,b)=>Number(a.student_number)-Number(b.student_number));
    const variants=await batches(usable.map(t=>t.id),ids=>supabase.from("tests").select("id,makeup_of,makeup_date,status,title,test_type").in("makeup_of",ids).order("id"));
    const allTests=[...usable,...variants];const testMap=new Map(allTests.map(t=>[t.id,t]));
@@ -290,28 +292,29 @@ export function installQuarterReports({supabase,esc,fmtDate,weekMonday,localMond
    const rows=students.map(st=>{
     const v=[],g=[],all=[];
     const cells=usable.map(t=>{
+     const weight=weightOf(t);
      const list=(byTest.get(t.id)||[]).filter(x=>x.student_user_id===st.user_id||(!x.student_user_id&&String(x.student_code)===String(st.student_number)));const s=list.find(x=>x.status==="submitted")||list[0];
      if(s?.status!=="submitted"){
       const past=t.test_date<today()||(t.test_date===today()&&t.status==="closed");const joined=st.created_at?.slice(0,10)||"";
       const eligible=!joined||joined<=t.test_date;
       const zero=past&&eligible;
       if(past&&eligible&&!s)missing.get(t.id).push({id:st.user_id,number:st.student_number,zero});
-      if(zero){all.push(0);if(t.test_type!=="grammar")v.push(0);if(t.test_type!=="vocab")g.push(0);}
+      if(zero){addWeighted(all,0,weight);if(t.test_type!=="grammar")addWeighted(v,0,weight);if(t.test_type!=="vocab")addWeighted(g,0,weight);}
       const msg=!eligible?"Nicht im Kurs":zero?(s?"Begonnen · 0 OP (vorl.)":"Fehlt · 0 OP (vorl.)"):s?"Begonnen":"Offen";
-      return '<td class="qmiss"'+(t.test_type==="combined"?' colspan="2"':'')+'>'+msg+'</td>';
+      return '<td class="qmiss"'+(t.test_type==="combined"?' colspan="'+(direct?3:2)+'"':'')+'>'+msg+'</td>';
      }
      const op=s.upper_school_points===null?null:Number(s.upper_school_points),suffix=testMap.get(s.test_id)?.makeup_of?"*":"";
-     if(op!==null)all.push(op);
-     if(t.test_type==="combined"){const p=combinedPoints(qByTest.get(s.test_id)||[],aBySub.get(s.id)||[]);if(p.vocab!==null)v.push(p.vocab);if(p.grammar!==null)g.push(p.grammar);return '<td class="qv">'+fmt(p.vocab)+suffix+'</td><td class="qg">'+fmt(p.grammar)+suffix+'</td>'}
-     if(op!==null)(t.test_type==="grammar"?g:v).push(op);
+     addWeighted(all,op,weight);
+     if(t.test_type==="combined"){const p=combinedPoints(qByTest.get(s.test_id)||[],aBySub.get(s.id)||[]);addWeighted(v,p.vocab,weight);addWeighted(g,p.grammar,weight);return '<td class="qv">'+fmt(p.vocab)+suffix+'</td><td class="qg">'+fmt(p.grammar)+suffix+'</td>'+(direct?'<td class="qtotal">'+fmt(op)+suffix+'</td>':'')}
+     addWeighted(t.test_type==="grammar"?g:v,op,weight);
      return '<td class="'+(t.test_type==="grammar"?"qg":"qv")+'">'+fmt(op)+suffix+'</td>';
     }).join("");
-    const av=average(v),ag=average(g),total=av===null?ag:ag===null?av:(av+ag)/2;
+    const av=average(v),ag=average(g),total=direct?average(all):av===null?ag:ag===null?av:(av+ag)/2;
     return '<tr><td>Schüler '+esc(st.student_number)+'</td>'+cells+'<td class="qv">'+fmtAvg(av)+'</td><td class="qg">'+fmtAvg(ag)+'</td><td class="qtotal">'+fmtAvg(total)+'</td></tr>';
    }).join("");
-   const heads=usable.map(t=>'<th colspan="'+(t.test_type==="combined"?2:1)+'">'+esc(t.title||typeName(t))+'<br>'+fmtDate(t.test_date)+'</th>').join("");
-   const subheads=usable.map(t=>t.test_type==="combined"?'<th class="qv">Vok.</th><th class="qg">Gram.</th>':'<th class="'+(t.test_type==="grammar"?"qg":"qv")+'">'+typeName(t)+'</th>').join("");
-   const note='<p class="qnote">Alle Werte in Oberstufenpunkten. Ø Vokabeln und Ø Grammatik aus den jeweiligen Teilnoten; Ø gesamt: 50 % Vokabeln und 50 % Grammatik; falls nur ein Bereich vorliegt, zählt dieser vorläufig allein. Ø-Noten in Klammern beruhen auf gerundeten Oberstufenpunkten. * = Nachschreibetest in der ursprünglichen Testspalte. Fehlende oder noch nicht abgegebene vergangene Tests zählen automatisch vorläufig mit 0 OP (Note 6); die abgegebene Leistung ersetzt die 0. Zukünftige oder heute noch nicht abgeschlossene Tests zählen nicht als fehlend. Aktive Kurskonten; ältere Abgaben ohne Konto-ID werden nach Schülernummer zugeordnet.</p>';
+   const heads=usable.map(t=>'<th colspan="'+(t.test_type==="combined"?(direct?3:2):1)+'">'+esc(t.title||typeName(t))+'<br>'+fmtDate(t.test_date)+' · '+weightOf(t)+'-fach</th>').join("");
+   const subheads=usable.map(t=>t.test_type==="combined"?'<th class="qv">Vok.</th><th class="qg">Gram.</th>'+(direct?'<th class="qtotal">Test-OP</th>':''):'<th class="'+(t.test_type==="grammar"?"qg":"qv")+'">'+typeName(t)+'</th>').join("");
+   const note='<p class="qnote">Alle Werte in Oberstufenpunkten. Jeder Test zählt entsprechend seiner Gewichtung (1-, 2- oder 3-fach). Ø Vokabeln und Ø Grammatik sind gewichtete Teilnotendurchschnitte. '+(direct?'Ø gesamt: gewichteter Durchschnitt der vollständigen Testnoten (Test-OP). ':'Ø gesamt: 50 % Vokabeln und 50 % Grammatik; falls nur ein Bereich vorliegt, zählt dieser vorläufig allein. ')+'Ø-Noten in Klammern beruhen auf gerundeten Oberstufenpunkten. * = Nachschreibetest in der ursprünglichen Testspalte. Fehlende oder noch nicht abgegebene vergangene Tests zählen automatisch vorläufig mit 0 OP (Note 6); die abgegebene Leistung ersetzt die 0. Zukünftige oder heute noch nicht abgeschlossene Tests zählen nicht als fehlend. Aktive Kurskonten; ältere Abgaben ohne Konto-ID werden nach Schülernummer zugeordnet.</p>';
    const table='<div class="qtable"><table><thead><tr><th rowspan="2">Schüler</th>'+heads+'<th rowspan="2" class="qv">Ø Vok.</th><th rowspan="2" class="qg">Ø Gram.</th><th rowspan="2" class="qtotal">Ø Gesamt</th></tr><tr>'+subheads+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
    const queue=usable.map(t=>({test:t,missing:missing.get(t.id),active:variants.some(v=>v.makeup_of===t.id&&["open","draft"].includes(v.status)),variants:variants.filter(v=>v.makeup_of===t.id)})).filter(g=>g.missing.length||g.active||g.variants.length);
    return {html:note+table,queue,printHtml:note+table,printable:true};
