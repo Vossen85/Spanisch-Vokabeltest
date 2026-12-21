@@ -2,6 +2,20 @@ function pointsForPercent(p){return [95,90,85,80,75,70,65,60,55,50,45,39,33,27,2
 
 function summarizeTime(weeks,assigned){const valid=weeks.filter(w=>assigned.has(w.weekStart));const seconds=valid.reduce((s,w)=>s+Number(w.activeSeconds||0),0);const required=[...assigned.values()].reduce((s,w)=>s+Number(w.required_minutes||0)*60,0);const percent=required?Math.round(seconds/required*1000)/10:null;return {seconds,required,percent,points:percent===null?null:pointsForPercent(percent)}}
 
+
+const FIRST_ACTIVITY_WEEK="2026-11-02";
+function addIsoDays(date,days){const d=new Date(date+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10)}
+function isoMonday(date){return addIsoDays(date,-((new Date(date+"T12:00:00Z").getUTCDay()+6)%7))}
+function calendarQuarterStart(year,quarter){return quarter===1?year+"-08-01":quarter===2?year+"-11-01":quarter===3?(year+1)+"-02-01":(year+1)+"-05-01"}
+// The week containing a quarter's start belongs to that quarter, as in the student report.
+// The previous quarter ends one week earlier; no week is counted twice.
+export function automaticTimePeriod(year,quarter,date){
+ const start=calendarQuarterStart(year,quarter),next=quarter===4?calendarQuarterStart(year+1,1):calendarQuarterStart(year,quarter+1);
+ const first=isoMonday(start),startWeek=first<FIRST_ACTIVITY_WEEK?FIRST_ACTIVITY_WEEK:first;
+ const endWeek=addIsoDays(isoMonday(next),-7),currentWeek=isoMonday(date),last=endWeek<currentWeek?endWeek:currentWeek;
+ return {start,end:addIsoDays(next,-1),startWeek,endWeek,last,currentWeek,future:start>date||last<startWeek};
+}
+
 function schoolYear(date){const y=Number(String(date).slice(0,4));return Number(String(date).slice(5,7))>=8?y:y-1}
 
 function average(values){return values.length?values.reduce((a,b)=>a+b,0)/values.length:null}
@@ -143,49 +157,118 @@ export function installQuarterReports({supabase,esc,fmtDate,weekMonday,localMond
  async function paged(make){let rows=[];for(let i=0;;i+=500){const {data,error}=await make().range(i,i+499);if(error)throw error;rows.push(...(data||[]));if(!data||data.length<500)return rows}}
  async function batches(ids,make){const out=[];for(let i=0;i<ids.length;i+=75)out.push(...await paged(()=>make(ids.slice(i,i+75))));return out}
  const css=`.qreport{margin:18px 0;border:1px solid #e3c9df;border-radius:15px;padding:14px;background:#fff;color:#20202a}.qreport summary{font-weight:750;color:#a52a75;cursor:pointer;font-size:18px}.qreport .qfilters{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin:12px 0}.qreport .qfilters label{flex:1;min-width:110px}.qreport input,.qreport select{width:100%;margin-top:4px}.qreport .qtable{overflow:auto;max-width:100%;margin-top:10px}.qreport table{border-collapse:collapse;width:100%;font-size:13px}.qreport th,.qreport td{padding:7px;border:1px solid #ddd;text-align:center;white-space:nowrap}.qreport th:first-child,.qreport td:first-child{text-align:left}.qreport .qv{background:#fce7f3}.qreport .qg{background:#e0edff}.qreport .qtotal{background:#e7f5e9;font-weight:bold}.qreport .qmiss{color:#a52a25}.qreport .qstatus{font-size:13px;margin:10px 0;white-space:pre-wrap}.qreport .qactions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.qreport .qnote{font-size:12px;color:#555}.qreport .qopen{border:1px solid #dedde4;border-radius:10px;padding:10px;margin:8px 0}`;
- const st=document.createElement("style");st.textContent=css;document.head.append(st);
+ const st=document.createElement("style");st.textContent=css+`.qtime{margin:0;border:0;padding:0}.qtime .qfilters{margin-top:0}.qtime .qperiod{background:#f5effc;padding:12px;border-radius:12px;color:#59308d}.qtime .qperiod .qnote{margin-top:4px}.qtime .qtable{border:1px solid #e3c9df;border-radius:9px}.qtime th{background:#f5f2fa}.qtime .qtable td:first-child,.qtime .qtable th:first-child{position:sticky;left:0;background:#fff;z-index:1}.qtime .qweek{min-width:60px}.qtime .qmet{background:#e7f5e9;color:#21643b}.qtime .qcurrent{background:#ffefc9;color:#754d12}.qtime .qlearningdetails{margin-top:22px;border-top:1px solid #e3c9df;padding-top:12px}.qtime .qdetailbody{margin-top:12px}.qtime .qtotal{background:#e7f5e9}.qtime .qtable:focus-visible{outline:2px solid #8434c7}`;document.head.append(st);
  const node=(el,cls)=>el.querySelector(cls);
  function printReport(title,content){const w=window.open("","_blank");if(!w){alert("Bitte Pop-ups für die PDF-Ausgabe erlauben.");return}w.document.open();w.document.write('<!doctype html><html lang="de"><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:Arial,sans-serif;color:#20202a;font-size:10pt}h1{font-size:18pt;margin:0 0 8px}table{width:100%;border-collapse:collapse;table-layout:auto;font-size:8pt}th,td{border:1px solid #aaa;padding:4px;text-align:center;overflow-wrap:anywhere}th:first-child,td:first-child{text-align:left}thead{display:table-header-group}tr{break-inside:avoid}.qv{background:#fce7f3}.qg{background:#e0edff}.qtotal{background:#e7f5e9;font-weight:bold}.qmiss{color:#a52a25}.qnote{font-size:8pt}button{margin:12px 0;padding:8px}@media print{button{display:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body><h1>'+esc(title)+'</h1>'+content+'<button onclick="window.print()">Drucken / als PDF speichern</button></body></html>');w.document.close();w.focus()}
- function makePanel(target,mode,fixed=null){
+
+ function renderLearningDetails(data){
+    const reportCategories=[
+      {key:"vocabLearn",label:"Vokabeln lernen",unit:"Karten"},
+      {key:"vocabTest",label:"Vokabeltest",unit:"Vokabeln"},
+      {key:"grammarLearn",label:"Grammatik lernen",unit:"Konjugationskarten"},
+      {key:"grammarTest",label:"Grammatiktest",unit:"Einzelformen"}
+    ];
+    const cards=(data.students||[]).map(st=>{
+      const weeks=(st.weeks||[]).map(w=>{
+        const categories=reportCategories.map(category=>{
+          const metric=w[category.key]||{answers:0,correct:0};
+          const answers=Number(metric.answers)||0,correct=Number(metric.correct)||0;
+          const percent=answers?Math.round(correct*1000/answers)/10:null;
+          const percentLabel=percent===null?"–":new Intl.NumberFormat("de-DE",{maximumFractionDigits:1}).format(percent)+" %";
+          const level=percent===null?"none":percent<33.333?"low":percent<66.667?"mid":"high";
+          const countText=answers+" "+category.unit+((category.key==="vocabLearn"||category.key==="grammarLearn")?" geübt":" bearbeitet");
+          const groups=Array.isArray(metric.groups)?metric.groups:[];
+          const groupList=groups.length
+            ? '<ul class="activity-groups">'+groups.map(group=>'<li>'+esc(group)+'</li>').join("")+'</ul>'
+            : '<div class="activity-groups-empty">Keine Bereiche erfasst.</div>';
+          return '<div class="activity-category"><div class="activity-category-head"><strong>'+category.label+'</strong></div>'+
+            '<div class="activity-accuracy-track" role="img" aria-label="'+(percent===null?"Noch keine Trefferquote":esc(percentLabel+" direkt richtig"))+'"><span class="activity-accuracy-fill '+level+'" style="--fill:'+(percent===null?0:percent)+'%"></span></div>'+
+            '<div class="activity-accuracy-readout"><span>0 %</span><strong class="'+level+'">'+(percent===null?"Noch keine Quote":percentLabel+" richtig")+'</strong><span>100 %</span></div>'+
+            '<div class="activity-category-count">'+countText+'</div>'+
+            '<details class="activity-group-details"><summary>Bereiche anzeigen ('+groups.length+')</summary>'+groupList+'</details></div>';
+        }).join("");
+        return '<div class="activity-week"><div class="activity-student-head"><b>Woche ab '+fmtDate(w.weekStart)+'</b></div>'+
+          '<div class="activity-week-metrics"><span>Lernzeit</span><strong>'+w.minutes+' Min.</strong></div>'+
+          '<div class="activity-category-list">'+categories+'</div></div>';
+      }).join("");
+      return '<article class="activity-student"><div class="activity-student-head"><strong>Schüler '+esc(st.studentNumber)+'</strong><strong>'+st.minutes+' Min. im Zeitraum</strong></div>'+
+        '<details class="activity-week-details"><summary>Wochen einzeln anzeigen</summary>'+weeks+'</details></article>';
+    }).join("");
+
+    return cards||'<div class="qnote">Keine aktiven Schülerkonten.</div>';
+ }
+ function makeTimePanel(target){
+  const root=document.createElement("section");root.className="qreport qtime";
+  root.innerHTML='<div class="qfilters"><label>Kurs<select class="qc"><option value="">Kurse werden geladen …</option></select></label><label>Schuljahr<select class="qy"></select></label><label>Quartal<select class="qq"></select></label></div>'+
+   '<div class="qperiod"></div><div class="qactions"><button type="button" class="primary qload">Auswertung aktualisieren</button><button type="button" class="secondary qprint" disabled>PDF / Drucken</button></div><div class="qstatus" role="status" aria-live="polite"></div><div class="qresult"></div>';
+  target.replaceChildren(root);
+  const sel=node(root,".qc"),year=node(root,".qy"),quarter=node(root,".qq"),status=node(root,".qstatus"),result=node(root,".qresult"),period=node(root,".qperiod"),printBtn=node(root,".qprint"),loadBtn=node(root,".qload");
+  let generation=0,accountId=null,courses=[],print=null,ready=false;
+  const clear=()=>{generation++;result.replaceChildren();status.textContent="";period.textContent="";print=null;printBtn.disabled=true;loadBtn.disabled=!ready;return generation};
+  function updateQuarters(preferred){const qs=availableQuarters(year.value);quarter.innerHTML=qs.map(q=>'<option value="'+q+'">Quartal '+q+'</option>').join("");quarter.value=String(qs.includes(preferred)?preferred:qs[0]);}
+  function setupYears(){const current=schoolYear(today());year.innerHTML=Array.from({length:Math.max(1,current-2026+1)},(_,i)=>current-i).map(y=>'<option value="'+y+'">'+y+'/'+String(y+1).slice(-2)+'</option>').join("");year.value=String(current);updateQuarters(defaultQuarter());}
+  function setReady(value){ready=value;sel.disabled=!value;year.disabled=!value;quarter.disabled=!value;loadBtn.disabled=!value;}
+  async function open(){
+   const selected=sel.value,previousAccount=accountId,v=clear();setReady(false);status.textContent="Kurse werden geladen …";
+   try{
+    const {data:sessionData,error:sessionError}=await supabase.auth.getSession();if(v!==generation)return;if(sessionError||!sessionData?.session)throw Error("Bitte erneut anmelden.");
+    const uid=sessionData.session.user.id;accountId=uid;
+    const d=await edge("teacher-courses",{action:"list"});if(v!==generation||accountId!==uid)return;
+    courses=d.courses||[];sel.innerHTML=courses.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+(c.active===false?" (Archiv)":"")+'</option>').join("")||'<option value="">Keine Kurse</option>';
+    if(previousAccount===uid&&courses.some(c=>c.id===selected))sel.value=selected;
+    else if(courses.some(c=>c.active!==false))sel.value=courses.find(c=>c.active!==false).id;
+    setupYears();setReady(true);await refresh();
+   }catch(e){if(v===generation){status.textContent=errorText(e);setReady(false);loadBtn.disabled=false;}}
+  }
+  async function refresh(){
+   const v=clear();if(!ready){return}
+   const chosen=courses.find(c=>c.id===sel.value);if(!chosen){status.textContent="In diesem Konto gibt es noch keine Kurse.";return}
+   const y=Number(year.value),q=Number(quarter.value),date=today(),p=automaticTimePeriod(y,q,date);
+   period.innerHTML='<strong>Quartal '+q+' · '+fmtDate(p.start)+' – '+fmtDate(p.end)+'</strong><div class="qnote">'+(p.future?'Noch keine auswertbaren Wochen.':'Auswertung: '+fmtDate(p.startWeek)+' bis '+fmtDate(p.last===p.currentWeek?date:addIsoDays(p.last,6)))+'</div>';
+   if(p.future){status.textContent="Dieses Quartal hat noch nicht begonnen oder liegt vor Beginn der Lernzeiterfassung.";return}
+   loadBtn.disabled=true;status.textContent="Arbeitszeit wird geladen …";
+   try{
+    const d=await edge("learning-activity",{action:"report_range",courseId:chosen.id,startWeek:p.startWeek,endWeek:p.last});if(v!==generation)return;
+    const students=(d.students||[]).slice().sort((a,b)=>String(a.studentNumber).localeCompare(String(b.studentNumber),"de",{numeric:true}));
+    if(!students.length){status.textContent="Keine aktiven Schülerkonten in diesem Kurs.";return}
+    const assigned=new Map((students[0].weeks||[]).filter(w=>w.requiredMinutes!==null&&w.requiredMinutes!==undefined).map(w=>[w.weekStart,{required_minutes:Number(w.requiredMinutes)}]));
+    const allWeeks=[...assigned.entries()].sort(([a],[b])=>a.localeCompare(b)),targetMinutes=allWeeks.reduce((s,[,w])=>s+w.required_minutes,0);
+    const weeklyHeads=allWeeks.map(([w,a])=>'<th class="qweek'+(w===p.currentWeek?' qcurrent':'')+'">'+fmtDate(w).slice(0,6)+(w===p.currentWeek?'*':'')+'<br><span class="qnote">Soll '+fmt(a.required_minutes)+'</span></th>').join("");
+    const rows=students.map(st=>{
+     const x=summarizeTime(st.weeks||[],assigned),allSeconds=(st.weeks||[]).reduce((sum,w)=>sum+Number(w.activeSeconds||0),0),byWeek=new Map((st.weeks||[]).map(w=>[w.weekStart,w]));
+     const cells=allWeeks.map(([w,a])=>{const secs=Number(byWeek.get(w)?.activeSeconds||0),met=secs>=a.required_minutes*60;return '<td class="qweek '+(w===p.currentWeek?'qcurrent':met?'qmet':'qmiss')+'" title="'+esc(fmt(secs/60)+' von '+fmt(a.required_minutes)+' Minuten')+'">'+fmt(secs/60)+'</td>'}).join("");
+     return '<tr><td>Schüler '+esc(st.studentNumber)+'</td>'+cells+'<td>'+fmt(allSeconds/60)+'</td><td>'+fmt(x.required/60)+'</td><td>'+fmt(x.seconds/60)+'</td><td>'+fmt(x.percent)+(x.percent===null?'':' %')+'</td><td class="qtotal">'+fmt(x.points)+'</td><td class="qtotal">'+(x.points===null?'—':grades[x.points])+'</td></tr>';
+    }).join("");
+    const note='<p class="qnote">'+allWeeks.length+' Aufgabenwochen · '+fmt(targetMinutes)+' Sollminuten. '+(assigned.has(p.currentWeek)?'* Die aktuelle Aufgabenwoche ist noch nicht abgeschlossen. Die Bewertung ist vorläufig. ':'')+
+     'Gewertet wird die Zeit in Wochen mit Wochenaufgabe: Gesamt-Ist / Gesamt-Soll. Mehrarbeit in diesen Wochen kann andere Aufgabenwochen ausgleichen. Weitere Lernzeit ist unter „Gesamt“ sichtbar. Wochen ohne Aufgabe erzeugen keine Sollzeit. Ohne Sollzeit keine Note. Maximal 15 OP.</p>';
+    const table='<div class="qtable" tabindex="0" role="region" aria-label="Arbeitszeit aller Schüler"><table><thead><tr><th>Schüler</th>'+weeklyHeads+'<th>Gesamt<br>(Min.)</th><th>Soll<br>(Min.)</th><th>Ist gewertet<br>(Min.)</th><th>Erfüllung</th><th class="qtotal">OP</th><th class="qtotal">Note</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+    const dateLine='<p class="qnote">Zeitraum: '+fmtDate(p.startWeek)+' bis '+fmtDate(p.last===p.currentWeek?date:addIsoDays(p.last,6))+'</p>';
+    const overview='<h3>Arbeitszeit im Quartal</h3>'+table+note;
+    result.innerHTML=overview+'<details class="qlearningdetails"><summary>Lernbereiche und Wochen je Schüler</summary><div class="qdetailbody"></div></details>';
+    const detail=node(result,".qlearningdetails");detail.addEventListener("toggle",()=>{const body=node(detail,".qdetailbody");if(detail.open&&!body.hasChildNodes())body.innerHTML=renderLearningDetails({...d,students});});
+    status.textContent=chosen.name+" · "+students.length+" Schüler";
+    print={title:"AVANZA – Arbeitszeit · "+chosen.name+" · "+y+"/"+String(y+1).slice(-2)+" · Quartal "+q,html:dateLine+overview};printBtn.disabled=false;
+   }catch(e){if(v===generation)status.textContent=errorText(e)}
+   finally{if(v===generation)loadBtn.disabled=false;}
+  }
+  setupYears();setReady(false);
+  sel.addEventListener("change",refresh);quarter.addEventListener("change",refresh);year.addEventListener("change",()=>{updateQuarters(defaultQuarter());refresh()});
+  loadBtn.addEventListener("click",()=>ready?refresh():open());printBtn.addEventListener("click",()=>{if(print)printReport(print.title,print.html)});
+  supabase.auth.onAuthStateChange((_event,session)=>{const uid=session?.user?.id||null;if(uid!==accountId){accountId=uid;courses=[];setReady(false);clear();sel.innerHTML='<option value="">Kurse werden geladen …</option>';}});
+  return open;
+ }
+
+ function makeTestPanel(target,fixed){
   const root=document.createElement("details");root.className="qreport";
-  root.innerHTML='<summary>'+ (mode==="time"?"Quartalsordner – Arbeitszeit":"Quartalsordner – Testnoten")+'</summary><div class="qfilters"><label>Kurs<select class="qc"><option value="">Kurse laden …</option></select></label><label>Schuljahr (Beginn)<input class="qy" type="number" min="2026" max="2100" value="'+schoolYear(today())+'"></label><label>Quartal<select class="qq">'+availableQuarters(schoolYear(today())).map(q=>'<option value="'+q+'" '+(q===defaultQuarter()?'selected':'')+'>Quartal '+q+'</option>').join("")+'</select></label></div>'+
-  (mode==="time"?'<div class="qfilters"><label>Erste Aufgabenwoche (Montag)<input class="qstart" type="date"></label><label>Letzte Aufgabenwoche (Montag)<input class="qend" type="date"></label></div><p class="qnote">Lege die Grenzen einmal pro Quartal fest. Alle bisher begonnenen Wochen mit einer Wochenaufgabe werden automatisch berücksichtigt.</p>':'<p class="qnote">Die bereits beim Erstellen gespeicherte Quartalsnummer bestimmt den Ordner. Schuljahr: 1. August bis 31. Juli.</p><p class="qnote">Gesamtnote: 50 % Vokabeln und 50 % Grammatik.</p>')+
-  '<div class="qactions">'+(mode==="time"?'<button type="button" class="secondary qsave">Quartalsordner speichern</button>':'')+'<button type="button" class="primary qload">Auswertung anzeigen</button><button type="button" class="secondary qprint" disabled>PDF / Drucken</button></div><div class="qstatus" role="status"></div><div class="qresult"></div>';
-  if(fixed){root.querySelector(".qfilters").hidden=true;root.querySelector(".qfilters").style.display="none";const hint=root.querySelector(".qnote");if(hint)hint.textContent="Diese Übersicht umfasst automatisch alle Tests in diesem Quartalsordner.";target.prepend(root);}else target.before(root);
-  let rosterData=null,print=null,version=0,loaded=false,accountId=null;
-  const sel=node(root,".qc"),year=node(root,".qy"),quarter=node(root,".qq"),status=node(root,".qstatus"),result=node(root,".qresult"),printBtn=node(root,".qprint"),loadBtn=node(root,".qload");
-  const key=()=>fixed?({course_id:fixed.course_id,school_year:Number(fixed.school_year),quarter_number:Number(fixed.quarter_number)}):({course_id:sel.value,school_year:Number(year.value),quarter_number:Number(quarter.value)});
-  const courseName=()=>fixed?.courseName||rosterData?.courses?.find(c=>c.id===sel.value)?.name||"Kurs";
-  const label=()=>{const k=key();return courseName()+" · "+k.school_year+"/"+String(k.school_year+1).slice(-2)+" · Quartal "+k.quarter_number};
+  root.innerHTML='<summary>Quartalsordner – Testnoten</summary><p class="qnote">Diese Übersicht umfasst automatisch alle Tests in diesem Quartalsordner.</p><p class="qnote">Gesamtnote: 50 % Vokabeln und 50 % Grammatik.</p><div class="qactions"><button type="button" class="primary qload">Auswertung anzeigen</button><button type="button" class="secondary qprint" disabled>PDF / Drucken</button></div><div class="qstatus" role="status"></div><div class="qresult"></div>';
+  target.prepend(root);
+  let print=null,version=0,loaded=false;
+  const status=node(root,".qstatus"),result=node(root,".qresult"),printBtn=node(root,".qprint"),loadBtn=node(root,".qload");
+  const key=()=>({course_id:fixed.course_id,school_year:Number(fixed.school_year),quarter_number:Number(fixed.quarter_number)});
+  const label=()=>{const k=key();return (fixed.courseName||"Kurs")+" · "+k.school_year+"/"+String(k.school_year+1).slice(-2)+" · Quartal "+k.quarter_number};
   function clear(){version++;result.innerHTML="";print=null;printBtn.disabled=true;status.textContent=""}
   function validKey(){const k=key();if(!k.course_id||!Number.isInteger(k.school_year)||k.school_year<2026||k.school_year>2100||!availableQuarters(k.school_year).includes(k.quarter_number))throw Error("Bitte Kurs und gültiges Schuljahr wählen.");return k}
-  async function loadPeriod(){if(mode!=="time"||!sel.value)return;const v=version,k=validKey();const {data,error}=await supabase.from("teacher_quarter_periods").select("start_week,end_week").match(k).maybeSingle();if(v!==version)return;if(error)throw error;node(root,".qstart").value=data?.start_week||"";node(root,".qend").value=data?.end_week||"";if(!data)status.textContent="Für diesen Quartalsordner bitte einmal die erste und letzte Aufgabenwoche festlegen."}
-  async function refreshPeriod(){clear();try{await loadPeriod()}catch(e){status.textContent=errorText(e)}}
-  async function init(){if(loaded)return;const v=version;status.textContent="Kurse werden geladen …";try{const data=await edge("teacher-courses",{action:"list"});if(v!==version)return;rosterData=data;sel.innerHTML=(rosterData.courses||[]).map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+(c.active===false?" (Archiv)":"")+'</option>').join("")||'<option value="">Keine Kurse</option>';loaded=true;await refreshPeriod()}catch(e){status.textContent=errorText(e)}}
-  if(fixed){root.addEventListener("toggle",()=>{if(root.open&&!loaded){loaded=true;loadBtn.click()}})}else{
-  root.addEventListener("toggle",()=>{if(root.open)init()});
-  for(const field of [sel,quarter])field.addEventListener("change",refreshPeriod);
-  year.addEventListener("change",()=>{const prev=Number(quarter.value),qs=availableQuarters(year.value);quarter.innerHTML=qs.map(q=>'<option value="'+q+'">Quartal '+q+'</option>').join("");quarter.value=String(qs.includes(prev)?prev:qs[0]);refreshPeriod()});
-  supabase.auth.onAuthStateChange((_event,session)=>{const uid=session?.user?.id||null;if(uid!==accountId){accountId=uid;loaded=false;rosterData=null;clear();root.open=false;sel.innerHTML='<option value="">Kurse laden …</option>';if(mode==="time"){node(root,".qstart").value="";node(root,".qend").value=""}}});
-  }
-
-  function range(){const start=node(root,".qstart").value,end=node(root,".qend").value;if(!start||!end||weekMonday(start)!==start||weekMonday(end)!==end||start>end)throw Error("Bitte zwei Montage in der richtigen Reihenfolge wählen.");if((Date.parse(end)-Date.parse(start))/86400000>357)throw Error("Der Zeitraum darf höchstens 52 Wochen umfassen.");return {start_week:start,end_week:end}}
-  if(mode==="time"){
-   for(const cls of [".qstart",".qend"])node(root,cls).addEventListener("change",clear);
-   node(root,".qsave").addEventListener("click",async()=>{try{const k=validKey(),r=range();const {data:u,error:ue}=await supabase.auth.getUser();if(ue||!u?.user)throw Error("Bitte erneut anmelden.");const {data:other,error:oe}=await supabase.from("teacher_quarter_periods").select("quarter_number,school_year,start_week,end_week").eq("course_id",k.course_id);if(oe)throw oe;if((other||[]).some(x=>(x.quarter_number!==k.quarter_number||x.school_year!==k.school_year)&&x.start_week<=r.end_week&&x.end_week>=r.start_week))throw Error("Der Zeitraum überschneidet sich mit einem anderen Quartalsordner.");const {error}=await supabase.from("teacher_quarter_periods").upsert({...k,...r,owner_id:u.user.id,updated_at:new Date().toISOString()},{onConflict:"owner_id,course_id,school_year,quarter_number"});if(error)throw error;status.textContent="Quartalsordner gespeichert."}catch(e){status.textContent=errorText(e)}});
-  }
-  async function timeReport(){
-   const k=validKey(),r=range(),last=r.end_week<localMonday()?r.end_week:localMonday();
-   if(last<r.start_week)throw Error("Dieses Quartal liegt noch in der Zukunft.");
-   const [a,d]=await Promise.all([edge("learning-activity",{action:"list_assignments"}),edge("learning-activity",{action:"report_range",courseId:k.course_id,startWeek:r.start_week,endWeek:last})]);
-   const assigned=new Map((a.assignments||[]).filter(w=>w.course_id===k.course_id&&w.week_start>=r.start_week&&w.week_start<=last).map(w=>[w.week_start,w]));
-   const total=[...assigned.values()].reduce((s,w)=>s+Number(w.required_minutes||0),0);
-   if(!assigned.size)return {html:'<p>Für diesen Zeitraum sind keine Wochenaufgaben hinterlegt.</p>',printable:false};
-   const rows=(d.students||[]).map(st=>{const x=summarizeTime(st.weeks||[],assigned);return '<tr><td>Schüler '+esc(st.studentNumber)+'</td><td>'+fmt(x.required/60)+'</td><td>'+fmt(x.seconds/60)+'</td><td>'+fmt(x.percent)+(x.percent===null?"":" %")+'</td><td class="qtotal">'+fmt(x.points)+'</td><td class="qtotal">'+(x.points===null?"—":grades[x.points])+'</td></tr>'}).join("");
-   const note='<p class="qnote">'+assigned.size+' Aufgabenwochen · '+fmt(total)+' Sollminuten · '+fmtDate(r.start_week)+' bis '+fmtDate(last)+'. '+(assigned.has(localMonday())?'Aktuelle Woche enthalten: Stand vorläufig. ':'')+'Nur Wochen mit Aufgaben, Gesamt-Istzeit / Gesamt-Sollzeit. Mehrarbeit kann andere Wochen ausgleichen; Prozentwerte über 100 sind sichtbar, maximal 15 OP. Nur aktive Kurskonten und erfasste Lernzeit.</p>';
-   const html=note+'<div class="qtable"><table><thead><tr><th>Schüler</th><th>Soll (Min.)</th><th>Ist (Min.)</th><th>Erfüllung</th><th>OP</th><th>Note</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
-   return {html,printable:true};
-  }
+  root.addEventListener("toggle",()=>{if(root.open&&!loaded){loaded=true;loadBtn.click()}});
   async function testsReport(){
    const k=validKey(),from=k.school_year+"-08-01",to=(k.school_year+1)+"-08-01";
 
@@ -233,9 +316,9 @@ export function installQuarterReports({supabase,esc,fmtDate,weekMonday,localMond
    const queue=usable.map(t=>({test:t,missing:missing.get(t.id),active:variants.some(v=>v.makeup_of===t.id&&["open","draft"].includes(v.status)),variants:variants.filter(v=>v.makeup_of===t.id)})).filter(g=>g.missing.length||g.active||g.variants.length);
    return {html:note+table,queue,printHtml:note+table,printable:true};
   }
-  loadBtn.addEventListener("click",async()=>{clear();const v=version;loadBtn.disabled=true;status.textContent="Auswertung wird geladen …";try{const out=await(mode==="time"?timeReport():testsReport());if(v!==version)return;result.innerHTML=out.html;if(out.queue)renderMakeupQueue({host:result,groups:out.queue,edge,esc,fmtDate,today,reload:()=>loadBtn.click()});status.textContent=label();if(out.printable){print={title:"AVANZA – "+(mode==="time"?"Arbeitszeit":"Testnoten")+" · "+label(),html:out.printHtml||out.html};printBtn.disabled=false}}catch(e){if(v===version)status.textContent=errorText(e)}finally{loadBtn.disabled=false}});
+  loadBtn.addEventListener("click",async()=>{clear();const v=version;loadBtn.disabled=true;status.textContent="Auswertung wird geladen …";try{const out=await testsReport();if(v!==version)return;result.innerHTML=out.html;if(out.queue)renderMakeupQueue({host:result,groups:out.queue,edge,esc,fmtDate,today,reload:()=>loadBtn.click()});status.textContent=label();if(out.printable){print={title:"AVANZA – Testnoten · "+label(),html:out.printHtml||out.html};printBtn.disabled=false}}catch(e){if(v===version)status.textContent=errorText(e)}finally{loadBtn.disabled=false}});
   printBtn.addEventListener("click",()=>{if(print)printReport(print.title,print.html)});
  }
- for(const [id,mode] of [["learningReports","time"]]){const target=$(id);if(target)makePanel(target,mode)}
- return {attachTestQuarterReport:(target,context)=>makePanel(target,"tests",context)};
+ const timeTarget=$("learningReports");const openTimeQuarterReport=timeTarget?.hasAttribute("data-quarter-time")?makeTimePanel(timeTarget):null;
+ return {attachTestQuarterReport:(target,context)=>makeTestPanel(target,context),openTimeQuarterReport};
 }
