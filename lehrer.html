@@ -811,19 +811,9 @@
 
     <section id="view-reports" class="view hidden">
       <div class="card">
-        <h2>Lernberichte</h2>
-        <p class="tiny">Sieh dir Lernzeit und bearbeitete Karten pro Schüler für eine Woche oder einen mehrwöchigen Zeitraum an. Wähle beliebige Tage; es werden jeweils die ganzen Kalenderwochen von Montag bis Sonntag berücksichtigt. Die Lernberichte beginnen am 02.11.2026. Frühere Aktivitätsdaten sind nicht Bestandteil der Berichte.</p>
-        <div class="activity-report-filters">
-          <div><label for="reportCourse">Kurs</label><select id="reportCourse" class="activity-course-select"><option value="">Kurse werden geladen …</option></select></div>
-          <div class="activity-report-dates">
-            <div><label for="reportFromWeek">Von (beliebiger Tag)</label><input id="reportFromWeek" type="date" min="2026-11-02"></div>
-            <div><label for="reportToWeek">Bis (beliebiger Tag)</label><input id="reportToWeek" type="date"></div>
-          </div>
-        </div>
-        <div class="actions"><button id="loadReportsBtn" class="primary" type="button" aria-expanded="false">Bericht anzeigen</button></div>
-        <div id="reportsMsg" class="msg"></div>
-        <div id="learningReports" class="hidden"></div>
-        <p class="tiny">Erfasst werden aktive persönliche Vokabel- und Grammatik-Karteikartenübungen samt richtig/falsch markierten Antworten.</p>
+        <h2>Arbeitszeit und Lernberichte</h2>
+        <div id="learningReports" data-quarter-time><p class="tiny">Quartalsauswertung wird geladen …</p></div>
+        <p class="tiny">Die Quartale werden automatisch anhand des Schuljahres bestimmt. Die Aufgabenwoche, in der ein Quartal beginnt, zählt vollständig zu diesem Quartal. Lernzeitdaten werden ab dem 02.11.2026 berücksichtigt.</p>
       </div>
     </section>
 
@@ -1174,11 +1164,11 @@
   async function loadActivityCourses(){
     if(activityCoursesLoaded)return;
     const {data,error}=await supabase.functions.invoke("teacher-courses",{body:{action:"list"}});
-    if(error||data?.error){showMsg($("assignmentMsg"),responseError(error,data,"Kurse konnten nicht geladen werden."),"err");showMsg($("reportsMsg"),responseError(error,data,"Kurse konnten nicht geladen werden."),"err");return}
+    if(error||data?.error){showMsg($("assignmentMsg"),responseError(error,data,"Kurse konnten nicht geladen werden."),"err");return}
     activityCourseCache=data.courses||[];
     const {data:folders,error:foldersError}=await supabase.from("vocab_folders").select("id,title").eq("active",true);
     if(!foldersError)activityFolderNames=new Map((folders||[]).map(folder=>[String(folder.id),folder.title]));
-    for(const id of ["assignmentCourse","reportCourse"]){
+    for(const id of ["assignmentCourse"]){
       const select=$(id),old=select.value;
       select.innerHTML=activityCourseCache.length?activityCourseCache.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join(""):'<option value="">Noch keine Kurse angelegt</option>';
       if(activityCourseCache.some(c=>c.id===old))select.value=old;
@@ -1202,19 +1192,8 @@
     await loadAssignment();
     await loadWeeklyAssignmentHistory();
   }
-  let reportRangeManuallyChanged=false;
-  async function loadLearningReports(){
-    const minimum="2026-11-02";
-    $("reportFromWeek").min=minimum;
-    if(!reportRangeManuallyChanged||!$("reportFromWeek").value){
-      const monday=localMonday();
-      $("reportFromWeek").value=monday<minimum?minimum:monday;
-    }
-    if(!reportRangeManuallyChanged||!$("reportToWeek").value){
-      $("reportToWeek").value=localSunday();
-    }
-    await loadActivityCourses();
-  }
+  let openTimeQuarterReport=null;
+  function loadLearningReports(){if(openTimeQuarterReport)void openTimeQuarterReport();}
   async function loadWeeklyAssignmentHistory(){
     hideMsg($("assignmentHistoryMsg"));
     $("assignmentHistoryList").innerHTML='<div class="muted">Wochenaufgaben werden geladen …</div>';
@@ -1248,52 +1227,6 @@
         (item.topic_notes?'<span>Themen: '+esc(item.topic_notes)+'</span>':'<span class="muted">Keine Themenfelder angegeben</span>')+'</div></article>';
     }).join("");
   }
-  async function loadReportRange(){
-    const courseId=$("reportCourse").value,selectedFrom=$("reportFromWeek").value,selectedTo=$("reportToWeek").value;
-    if(selectedFrom<"2026-11-02"){$("reportFromWeek").value="2026-11-02";showMsg($("reportsMsg"),"Lernberichte beginnen am 02.11.2026.","err");return false}
-    if(!courseId||!selectedFrom||!selectedTo){$("learningReports").innerHTML="";showMsg($("reportsMsg"),"Bitte Kurs und Zeitraum auswählen.","err");return false}
-    const startWeek=weekMonday(selectedFrom),endWeek=weekMonday(selectedTo);
-    if(endWeek<startWeek){showMsg($("reportsMsg"),"Das Bis-Datum liegt vor dem Von-Datum.","err");return false}
-    $("learningReports").innerHTML='<div class="muted">Lernberichte werden geladen …</div>';
-    const {data,error}=await supabase.functions.invoke("learning-activity",{body:{action:"report_range",courseId,startWeek,endWeek}});
-    if(error||data?.error){$("learningReports").innerHTML="";showMsg($("reportsMsg"),await edgeErrorMessage(error,data,"Der Bericht konnte nicht geladen werden."),"err");return false}
-    hideMsg($("reportsMsg"));
-    const reportCategories=[
-      {key:"vocabLearn",label:"Vokabeln lernen",unit:"Karten"},
-      {key:"vocabTest",label:"Vokabeltest",unit:"Vokabeln"},
-      {key:"grammarLearn",label:"Grammatik lernen",unit:"Konjugationskarten"},
-      {key:"grammarTest",label:"Grammatiktest",unit:"Einzelformen"}
-    ];
-    const cards=(data.students||[]).map(st=>{
-      const weeks=(st.weeks||[]).map(w=>{
-        const categories=reportCategories.map(category=>{
-          const metric=w[category.key]||{answers:0,correct:0};
-          const answers=Number(metric.answers)||0,correct=Number(metric.correct)||0;
-          const percent=answers?Math.round(correct*1000/answers)/10:null;
-          const percentLabel=percent===null?"–":new Intl.NumberFormat("de-DE",{maximumFractionDigits:1}).format(percent)+" %";
-          const level=percent===null?"none":percent<33.333?"low":percent<66.667?"mid":"high";
-          const countText=answers+" "+category.unit+((category.key==="vocabLearn"||category.key==="grammarLearn")?" geübt":" bearbeitet");
-          const groups=Array.isArray(metric.groups)?metric.groups:[];
-          const groupList=groups.length
-            ? '<ul class="activity-groups">'+groups.map(group=>'<li>'+esc(group)+'</li>').join("")+'</ul>'
-            : '<div class="activity-groups-empty">Keine Bereiche erfasst.</div>';
-          return '<div class="activity-category"><div class="activity-category-head"><strong>'+category.label+'</strong></div>'+
-            '<div class="activity-accuracy-track" role="img" aria-label="'+(percent===null?"Noch keine Trefferquote":esc(percentLabel+" direkt richtig"))+'"><span class="activity-accuracy-fill '+level+'" style="--fill:'+(percent===null?0:percent)+'%"></span></div>'+
-            '<div class="activity-accuracy-readout"><span>0 %</span><strong class="'+level+'">'+(percent===null?"Noch keine Quote":percentLabel+" richtig")+'</strong><span>100 %</span></div>'+
-            '<div class="activity-category-count">'+countText+'</div>'+
-            '<details class="activity-group-details"><summary>Bereiche anzeigen ('+groups.length+')</summary>'+groupList+'</details></div>';
-        }).join("");
-        return '<div class="activity-week"><div class="activity-student-head"><b>Woche ab '+fmtDate(w.weekStart)+'</b></div>'+
-          '<div class="activity-week-metrics"><span>Lernzeit</span><strong>'+w.minutes+' Min.</strong></div>'+
-          '<div class="activity-category-list">'+categories+'</div></div>';
-      }).join("");
-      return '<article class="activity-student"><div class="activity-student-head"><strong>Schüler '+esc(st.studentNumber)+'</strong><strong>'+st.minutes+' Min. im Zeitraum</strong></div>'+
-        '<details class="activity-week-details"><summary>Wochen einzeln anzeigen</summary>'+weeks+'</details></article>';
-    }).join("");
-    $("learningReports").innerHTML='<h3>'+esc(data.courseName)+' · '+fmtDate(data.startWeek)+' bis '+fmtDate(data.endWeek)+'</h3>'+
-      (cards||'<div class="empty">In diesem Kurs gibt es noch keine aktiven Schülerkonten.</div>');
-    return true;
-  }
   $("saveWeeklyAssignmentBtn").addEventListener("click",async()=>{
     const button=$("saveWeeklyAssignmentBtn");
     button.disabled=true;button.textContent="Wird gespeichert …";
@@ -1310,19 +1243,6 @@
   $("assignmentWeek").addEventListener("change",loadAssignment);
   $("currentAssignmentsBtn").addEventListener("click",()=>{assignmentHistoryView="current";renderWeeklyAssignmentHistory()});
   $("archivedAssignmentsBtn").addEventListener("click",()=>{assignmentHistoryView="archive";renderWeeklyAssignmentHistory()});
-  $("loadReportsBtn").addEventListener("click",async()=>{
-    const reports=$("learningReports"),button=$("loadReportsBtn");
-    if(!reports.classList.contains("hidden")){
-      reports.classList.add("hidden");button.textContent="Bericht anzeigen";button.setAttribute("aria-expanded","false");return;
-    }
-    if(await loadReportRange()){
-      reports.classList.remove("hidden");button.textContent="Bericht verbergen";button.setAttribute("aria-expanded","true");
-    }
-  });
-  $("reportCourse").addEventListener("change",()=>{if(!$("learningReports").classList.contains("hidden"))loadReportRange()});
-  $("reportFromWeek").addEventListener("change",()=>{reportRangeManuallyChanged=true;if(!$("learningReports").classList.contains("hidden"))loadReportRange()});
-  $("reportToWeek").addEventListener("change",()=>{reportRangeManuallyChanged=true;if(!$("learningReports").classList.contains("hidden"))loadReportRange()});
-
   const teacherViewTitles={
     "test-hub":"Tests",
     "tests":"Meine Tests",
@@ -3492,7 +3412,7 @@ const html="<!doctype html><html lang='de'><head><meta charset='utf-8'><title>Ko
     setTimeout(()=>$("copyNewLinkBtn").textContent="Link kopieren",1300);
   });
 
-  import("./quarter-reports.js?v=20261217-makeup-dates").then(({installQuarterReports})=>{const api=installQuarterReports({supabase,esc,fmtDate,weekMonday,localMonday,edgeErrorMessage});attachQuarterReport=api.attachTestQuarterReport;renderTests();renderStudents();}).catch(error=>console.error("Quartalsauswertungen konnten nicht geladen werden",error));
+  import("./quarter-reports.js?v=20261221-time-quarter").then(({installQuarterReports})=>{const api=installQuarterReports({supabase,esc,fmtDate,weekMonday,localMonday,edgeErrorMessage});attachQuarterReport=api.attachTestQuarterReport;openTimeQuarterReport=api.openTimeQuarterReport;renderTests();renderStudents();if(currentView==="reports")loadLearningReports();}).catch(error=>{console.error("Quartalsauswertungen konnten nicht geladen werden",error);$("learningReports").textContent="Die Quartalsauswertung konnte nicht geladen werden. Bitte lade die Seite neu.";});
   supabase.auth.onAuthStateChange(()=>setTimeout(refreshUI,0));
   refreshUI();
 </script>
