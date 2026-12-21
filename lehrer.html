@@ -683,6 +683,13 @@
           </div>
           <button id="refreshTestsBtn" class="secondary">Aktualisieren</button>
         </div>
+        <details class="folder" id="testWeightSettings">
+          <summary style="cursor:pointer;font-weight:800">Testgewichtung – meine Einstellungen</summary>
+          <div class="row"><label>Automatische Gewichtung von „Test 0“<select id="zeroTestWeight" disabled><option value="1">1-fach</option><option value="2">2-fach</option><option value="3">3-fach</option></select></label>
+          <label>Berechnung der Test-Gesamtnote<select id="testAverageMode" disabled><option value="balanced_parts">50 % Vokabeln / 50 % Grammatik</option><option value="test_average">Gewichteter Durchschnitt aller Testnoten</option></select></label></div>
+          <p class="tiny">Die Voreinstellung für Test 0 gilt für neu erstellte Tests. Andere Tests zählen automatisch 1-fach; bei jedem Test kannst du 1-, 2- oder 3-fach ausdrücklich einstellen. Die Berechnungsart gilt für alle Quartalsauswertungen.</p>
+          <button type="button" class="primary" id="saveTestWeightSettingsBtn" disabled>Einstellungen speichern</button><div id="testWeightSettingsMsg" class="msg" role="status"></div>
+        </details>
         <div class="actions"><button id="addTestQuarterFolderBtn" class="primary" type="button" aria-expanded="false">+ Quartalsordner hinzufügen</button></div>
         <div id="testFolderFormTestsSlot"><div id="testQuarterFolderForm" class="folder hidden" style="margin-top:12px">
           <div class="row"><label>Kurs<select id="testFolderCourse"></select></label><label>Schuljahr (Beginn)<input id="testFolderYear" type="number" min="2026" max="2100" step="1"></label><label>Quartal<select id="testFolderQuarter"></select></label></div>
@@ -847,6 +854,7 @@
   let testCourseNameCache = new Map();
   let testQuarterFoldersCache=[],testFolderCourseCache=[],testFolderStudentCache=[],attachQuarterReport=null,combinedPartsCache=new Map();
   let testFolderLoadReady=false;
+  let testWeightSettings=null;
   let submissionsCache = [];
   let testUnitsCache = [];
   let currentView = null;
@@ -1704,7 +1712,7 @@
     const {data:{session}}=await supabase.auth.getSession();
     if(!session){
       currentView=null;
-      testsCache=[];submissionsCache=[];testQuarterFoldersCache=[];testFolderCourseCache=[];testFolderStudentCache=[];combinedPartsCache=new Map();testCourseNameCache=new Map();testFolderLoadReady=false;toggleNewTestFolder(false);renderTests();renderStudents();
+      testWeightSettings=null;renderWeightSettings();testsCache=[];submissionsCache=[];testQuarterFoldersCache=[];testFolderCourseCache=[];testFolderStudentCache=[];combinedPartsCache=new Map();testCourseNameCache=new Map();testFolderLoadReady=false;toggleNewTestFolder(false);renderTests();renderStudents();
       $("appIntro").classList.remove("hidden");
       teacherMotivationUserId=null;
       setTeacherMotivationModes([]);
@@ -2418,11 +2426,13 @@
     hideMsg($("testsMsg"));hideMsg($("studentsMsg"));
     const dashboardMsg=()=>$(currentView==="students"?"studentsMsg":"testsMsg");
     testFolderLoadReady=false;$("saveTestQuarterFolderBtn").disabled=true;
-    const [{data:tests,error:testErr},{data:folders,error:folderErr},{data:courseData,error:courseErr}]=await Promise.all([
-      supabase.from("tests").select("id,public_code,title,test_date,question_count,duration_minutes,status,created_at,test_type,course_id,quarter_number,makeup_of,makeup_date").order("created_at",{ascending:false}),
+    const [{data:tests,error:testErr},{data:folders,error:folderErr},{data:courseData,error:courseErr},{data:weightSettings,error:weightError}]=await Promise.all([
+      supabase.from("tests").select("id,public_code,title,test_date,question_count,duration_minutes,status,created_at,test_type,course_id,quarter_number,makeup_of,makeup_date,grade_weight").order("created_at",{ascending:false}),
       supabase.from("teacher_test_quarter_folders").select("course_id,school_year,quarter_number"),
-      supabase.functions.invoke("teacher-courses",{body:{action:"list"}})
+      supabase.functions.invoke("teacher-courses",{body:{action:"list"}}),
+      supabase.from("teacher_test_weight_settings").select("zero_test_weight,calculation_mode").maybeSingle()
     ]);
+    testWeightSettings=weightError?null:(weightSettings||{zero_test_weight:1,calculation_mode:"balanced_parts"});renderWeightSettings(weightError);
     testQuarterFoldersCache=folderErr?[]:(folders||[]);
     testFolderCourseCache=courseErr||courseData?.error?[]:(courseData?.courses||[]);
     testFolderStudentCache=courseErr||courseData?.error?[]:(courseData?.students||[]);
@@ -2465,6 +2475,63 @@
     const avg=submitted.length?submitted.reduce((a,s)=>a+n(s.percent),0)/submitted.length:null;
     const avgOp=submitted.length?submitted.reduce((a,s)=>a+n(s.upper_school_points),0)/submitted.length:null;
     return {all,submitted,avg,avgOp};
+  }
+
+
+  function testWeight(t){const w=Number(t?.grade_weight);return Number.isInteger(w)&&w>=1&&w<=3?w:1}
+  function rootTest(t){return t?.makeup_of?(testsCache.find(x=>x.id===t.makeup_of)||t):t}
+  function addTestWeight(xs,value,weight){if(value!==null&&value!==undefined)for(let i=0;i<weight;i++)xs.push(Number(value))}
+  function renderWeightSettings(error=null){
+    const select=$("zeroTestWeight"),mode=$("testAverageMode"),save=$("saveTestWeightSettingsBtn");
+    select.disabled=mode.disabled=save.disabled=!testWeightSettings;
+    if(testWeightSettings){select.value=String(testWeightSettings.zero_test_weight);mode.value=testWeightSettings.calculation_mode;}
+    if(error)showMsg($("testWeightSettingsMsg"),"Testgewichtung konnte nicht geladen werden.","err");
+    else hideMsg($("testWeightSettingsMsg"));
+  }
+  $("saveTestWeightSettingsBtn").addEventListener("click",async()=>{
+    const select=$("zeroTestWeight"),mode=$("testAverageMode"),save=$("saveTestWeightSettingsBtn"),msg=$("testWeightSettingsMsg");
+    if(!testWeightSettings)return;
+    const weight=Number(select.value),calculation_mode=mode.value;
+    if(![1,2,3].includes(weight)||!["balanced_parts","test_average"].includes(calculation_mode))return;
+    select.disabled=mode.disabled=save.disabled=true;
+    try{
+      const {data:sessionData,error:sessionError}=await supabase.auth.getUser();
+      if(sessionError||!sessionData?.user)throw Error("Bitte erneut anmelden.");
+      const {data,error}=await supabase.from("teacher_test_weight_settings").upsert({owner_id:sessionData.user.id,zero_test_weight:weight,calculation_mode},{onConflict:"owner_id"}).select("zero_test_weight,calculation_mode").single();
+      if(error||!data)throw Error(error?.message||"Einstellungen konnten nicht gespeichert werden.");
+      testWeightSettings=data;renderWeightSettings();renderStudents();
+      $("testsList").querySelectorAll(".qreport[open] .qload").forEach(b=>b.click());
+      showMsg(msg,"Einstellungen gespeichert. Neue Quartalsdurchschnitte werden automatisch berechnet.","ok");
+    }catch(error){showMsg(msg,error.message||"Einstellungen konnten nicht gespeichert werden.","err")}finally{select.disabled=mode.disabled=save.disabled=!testWeightSettings;}
+  });
+  function mountTestWeightEditor(container,t){
+    if(!container||!t||t.makeup_of)return;
+    const editor=document.createElement("div");editor.className="test-weight-editor";editor.style.cssText="display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin:10px 0";
+    editor.innerHTML='<label style="margin:0;min-width:120px">Gewichtung<select aria-label="Gewichtung des Tests">'+[1,2,3].map(w=>'<option value="'+w+'"'+(testWeight(t)===w?' selected':'')+'>'+w+'-fach</option>').join("")+'</select></label><button type="button" class="secondary">Speichern</button><span class="tiny" role="status"></span>';
+    container.append(editor);
+    const select=editor.querySelector("select"),button=editor.querySelector("button"),status=editor.querySelector('[role="status"]');
+    button.disabled=true;select.addEventListener("change",()=>{button.disabled=Number(select.value)===testWeight(t);status.textContent=""});
+    button.addEventListener("click",async()=>{
+      const weight=Number(select.value);if(![1,2,3].includes(weight))return;
+      select.disabled=button.disabled=true;status.textContent="Wird gespeichert …";
+      try{
+        const {data,error}=await supabase.from("tests").update({grade_weight:weight}).eq("id",t.id).is("makeup_of",null).select("id,grade_weight").maybeSingle();
+        if(error||!data)throw Error(error?.message||"Der Test wurde nicht geändert.");
+        t.grade_weight=data.grade_weight;
+        for(const item of testsCache)if(item.id===t.id||item.makeup_of===t.id)item.grade_weight=data.grade_weight;
+        document.querySelectorAll("[data-test-weight-root]").forEach(b=>{if(b.dataset.testWeightRoot===String(t.id))b.textContent=data.grade_weight+"-fach";});
+        // Keep the open folder and refresh its grade overview in place.
+        $("testsList").querySelectorAll(".qreport[open] .qload").forEach(b=>b.click());renderStudents();
+        status.textContent="Gespeichert ✓";
+      }catch(error){status.textContent=error.message||"Nicht gespeichert."}finally{select.disabled=false;button.disabled=Number(select.value)===testWeight(t);}
+    });
+  }
+  async function mountCreatedTestWeight(testId){
+    const root=$("newTestSummary");root.dataset.weightTestId=String(testId);
+    const {data,error}=await supabase.from("tests").select("id,grade_weight,makeup_of").eq("id",testId).maybeSingle();
+    if(root.dataset.weightTestId!==String(testId))return;
+    if(error||!data){const note=document.createElement("p");note.className="tiny";note.textContent="Gewichtung kann unter Meine Tests eingestellt werden.";root.append(note);return}
+    mountTestWeightEditor(root,data);
   }
 
   function renderTests(){
@@ -2520,7 +2587,7 @@
             '<div class="folder-meta">'+esc(testCourseNameCache.get(String(t.course_id))||(t.course_id?"Kursname nicht verfügbar":"Kurs nicht zugeordnet"))+(t.quarter_number?' · Quartal '+t.quarter_number:'')+' · '+fmtDate(t.makeup_date||t.test_date)+' · '+t.question_count+' '+(t.test_type==="grammar"?"Verb-Aufgaben":t.test_type==="combined"?"gemischte Aufgaben":"Vokabeln")+' · '+t.duration_minutes+' Minuten</div>'+
             '<div class="badges">'+
               (units.length?units.map(u=>'<span class="badge">'+esc(u)+'</span>').join(""):'')+
-              '<span class="badge">'+st.submitted.length+' Abgaben</span>'+
+              '<span class="badge">'+st.submitted.length+' Abgaben</span><span class="badge" data-test-weight-root="'+esc(t.makeup_of||t.id)+'">'+testWeight(rootTest(t))+'-fach</span>'+
             '</div>'+
           '</div><div class="actions" style="margin-top:0">'+
             '<button class="secondary openFolderBtn">Öffnen</button>'+
@@ -2534,6 +2601,7 @@
           '</div>'+
           '<div class="test-detail hidden"></div>';
 
+        const editorHost=document.createElement("div");editorHost.className="test-weight-host";folder.insertBefore(editorHost,folder.querySelector(".stats"));mountTestWeightEditor(editorHost,t);
         folder.querySelector(".openFolderBtn").addEventListener("click",()=>toggleTestFolder(t,folder));
         folder.querySelector(".deleteTestBtn").addEventListener("click",()=>deleteTest(t));
         dateTests.appendChild(folder);
@@ -3057,14 +3125,13 @@ const html="<!doctype html><html lang='de'><head><meta charset='utf-8'><title>Ko
         const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Berlin",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
         if(student.enrolled)for(const t of tests){if(!t.makeup_of&&t.status!=="draft"&&t.test_date&&(t.test_date<today||(t.test_date===today&&t.status==="closed"))&&(!student.joined||student.joined<=t.test_date)&&!rowsByOriginal.has(t.id))rowsByOriginal.set(t.id,{test_id:t.id,provisionalZero:true,percent:0,upper_school_points:0,grade_text:"6 (vorläufig)"});}
         const rows=[...rowsByOriginal.values()].sort((a,b)=>String(byId.get(b.test_id)?.test_date||"").localeCompare(String(byId.get(a.test_id)?.test_date||"")));
-        const avg=rows.length?rows.reduce((a,s)=>a+n(s.percent),0)/rows.length:null;
-        const vocab=[],grammar=[];let incompleteParts=false;
-        for(const s of rows){const t=byId.get(s.test_id);if(t?.test_type==="combined"){const p=s.provisionalZero?{vocab:0,grammar:0}:combinedPartsCache.get(s.id);if(p){vocab.push(p.vocab);grammar.push(p.grammar);}else incompleteParts=true;}else if(s.upper_school_points!=null)(t?.test_type==="grammar"?grammar:vocab).push(Number(s.upper_school_points));}
-        const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,av=mean(vocab),ag=mean(grammar),avgOp=incompleteParts?null:av===null?ag:ag===null?av:(av+ag)/2;
+        const raw=[],vocab=[],grammar=[],all=[];let incompleteParts=false;
+        for(const s of rows){const t=byId.get(s.test_id),w=testWeight(byId.get(t?.makeup_of)||t);addTestWeight(raw,s.percent,w);addTestWeight(all,s.upper_school_points,w);if(t?.test_type==="combined"){const p=s.provisionalZero?{vocab:0,grammar:0}:combinedPartsCache.get(s.id);if(p){addTestWeight(vocab,p.vocab,w);addTestWeight(grammar,p.grammar,w);}else incompleteParts=true;}else if(s.upper_school_points!=null)addTestWeight(t?.test_type==="grammar"?grammar:vocab,s.upper_school_points,w);}
+        const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,avg=mean(raw),av=mean(vocab),ag=mean(grammar),avgOp=!testWeightSettings?null:testWeightSettings.calculation_mode==="test_average"?mean(all):incompleteParts?null:av===null?ag:ag===null?av:(av+ag)/2;
         const box=document.createElement("details");box.className="student-group";
         box.innerHTML='<summary style="cursor:pointer"><strong>Schüler '+esc(student.number)+'</strong> <span class="tiny">· '+rows.length+' Test'+(rows.length===1?"":"s")+'</span>'+(avg===null?'':'<div class="badges"><span class="badge">Ø Rohpunkte '+avg.toFixed(1)+' %</span><span class="badge">'+(avgOp===null?'Quartals-OP siehe Testnotenübersicht':'Ø Quartal '+avgOp.toFixed(1)+' OP')+'</span></div>')+'</summary>'+
-        (rows.length?'<div style="overflow-x:auto"><table><thead><tr><th>Test</th><th>Datum</th><th>Punkte</th><th>%</th><th>Note</th><th>OP</th></tr></thead><tbody>'+
-        rows.map(s=>{const t=byId.get(s.test_id);if(s.provisionalZero)return '<tr><td>'+esc(t?.title||"Test")+' · Nachschreiben offen</td><td>'+fmtDate(t?.test_date)+'</td><td>—</td><td>0 %</td><td>6 (vorläufig)</td><td><strong>0</strong></td></tr>';return '<tr><td>'+esc(t?.title||"Vokabeltest")+(t?.makeup_of?" (nachgeschrieben)":"")+'</td><td>'+fmtDate(t?.makeup_date||t?.test_date)+'</td><td>'+n(s.raw_points)+' / '+n(s.max_points)+'</td><td>'+n(s.percent).toFixed(1)+' %</td><td>'+esc(s.grade_text||"—")+'</td><td><strong>'+n(s.upper_school_points)+'</strong></td></tr>';}).join("")+
+        (rows.length?'<div style="overflow-x:auto"><table><thead><tr><th>Test</th><th>Gewicht</th><th>Datum</th><th>Punkte</th><th>%</th><th>Note</th><th>OP</th></tr></thead><tbody>'+
+        rows.map(s=>{const t=byId.get(s.test_id);if(s.provisionalZero)return '<tr><td>'+esc(t?.title||"Test")+' · Nachschreiben offen</td><td>'+testWeight(byId.get(t?.makeup_of)||t)+'-fach</td><td>'+fmtDate(t?.test_date)+'</td><td>—</td><td>0 %</td><td>6 (vorläufig)</td><td><strong>0</strong></td></tr>';return '<tr><td>'+esc(t?.title||"Vokabeltest")+(t?.makeup_of?" (nachgeschrieben)":"")+'</td><td>'+testWeight(byId.get(t?.makeup_of)||t)+'-fach</td><td>'+fmtDate(t?.makeup_date||t?.test_date)+'</td><td>'+n(s.raw_points)+' / '+n(s.max_points)+'</td><td>'+n(s.percent).toFixed(1)+' %</td><td>'+esc(s.grade_text||"—")+'</td><td><strong>'+n(s.upper_school_points)+'</strong></td></tr>';}).join("")+
         '</tbody></table></div>':'<p class="tiny">Noch keine abgegebenen Tests in diesem Quartal.</p>');
         content.appendChild(box);
       }
@@ -3285,6 +3352,7 @@ const html="<!doctype html><html lang='de'><head><meta charset='utf-8'><title>Ko
     const url=grammarStudentUrl(data.publicCode);
     $("newStudentLink").textContent=url;
     $("newTestSummary").innerHTML='<p><strong>'+esc(data.title||"Grammatiktest")+'</strong><br>'+esc(data.courseName||"Kurs")+' · Quartal '+esc(data.quarterNumber)+'<br>'+fmtDate(data.testDate)+' · '+data.questionCount+' Verb-Aufgaben · '+data.durationMinutes+' Minuten · '+data.maxPoints+' Punkte maximal</p>';
+    void mountCreatedTestWeight(data.testId);
     $("newQr").innerHTML="";
     new QRCode($("newQr"),{text:url,width:220,height:220,correctLevel:QRCode.CorrectLevel.M});
     $("newTestCard").classList.remove("hidden");
@@ -3389,6 +3457,7 @@ const html="<!doctype html><html lang='de'><head><meta charset='utf-8'><title>Ko
     const url=combined?grammarStudentUrl(data.publicCode):studentUrl(data.publicCode);
     $("newStudentLink").textContent=url;
     $("newTestSummary").innerHTML='<p><strong>'+esc(data.title||(combined?"Gemischter Test":"Vokabeltest"))+'</strong><br>'+esc(data.courseName||"Kurs")+' · Quartal '+esc(data.quarterNumber)+'<br>'+fmtDate(data.testDate)+' · '+(combined?data.vocabularyCount+" Vokabeln + "+data.grammarCount+" Grammatikaufgaben":data.questionCount+" Vokabeln")+' · '+data.durationMinutes+' Minuten</p>';
+    void mountCreatedTestWeight(data.testId);
     $("newQr").innerHTML="";
     new QRCode($("newQr"),{text:url,width:220,height:220,correctLevel:QRCode.CorrectLevel.M});
     $("newTestCard").classList.remove("hidden");
@@ -3412,7 +3481,7 @@ const html="<!doctype html><html lang='de'><head><meta charset='utf-8'><title>Ko
     setTimeout(()=>$("copyNewLinkBtn").textContent="Link kopieren",1300);
   });
 
-  import("./quarter-reports.js?v=20261221-time-quarter").then(({installQuarterReports})=>{const api=installQuarterReports({supabase,esc,fmtDate,weekMonday,localMonday,edgeErrorMessage});attachQuarterReport=api.attachTestQuarterReport;openTimeQuarterReport=api.openTimeQuarterReport;renderTests();renderStudents();if(currentView==="reports")loadLearningReports();}).catch(error=>{console.error("Quartalsauswertungen konnten nicht geladen werden",error);$("learningReports").textContent="Die Quartalsauswertung konnte nicht geladen werden. Bitte lade die Seite neu.";});
+  import("./quarter-reports.js?v=20261221-test-weight").then(({installQuarterReports})=>{const api=installQuarterReports({supabase,esc,fmtDate,weekMonday,localMonday,edgeErrorMessage});attachQuarterReport=api.attachTestQuarterReport;openTimeQuarterReport=api.openTimeQuarterReport;renderTests();renderStudents();if(currentView==="reports")loadLearningReports();}).catch(error=>{console.error("Quartalsauswertungen konnten nicht geladen werden",error);$("learningReports").textContent="Die Quartalsauswertung konnte nicht geladen werden. Bitte lade die Seite neu.";});
   supabase.auth.onAuthStateChange(()=>setTimeout(refreshUI,0));
   refreshUI();
 </script>
