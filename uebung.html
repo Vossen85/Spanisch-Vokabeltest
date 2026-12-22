@@ -199,7 +199,7 @@
   
     .quarter-label>span{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
     .quarter-title{display:block;color:#64748b;font-family:inherit;font-size:.88rem;font-style:normal;font-weight:600;line-height:1.35;margin-top:2px}
-    .weekly-planner{margin:12px 0 18px;padding:13px;border:2px solid #d6e4e6;border-radius:18px;background:#fff;box-shadow:0 8px 22px rgba(15,23,42,.07)}
+    .weekly-planner{margin:18px 0 18px;padding:13px;border:2px solid #d6e4e6;border-radius:18px;background:#fff;box-shadow:0 8px 22px rgba(15,23,42,.07)}
     .weekly-planner-heading h2{margin:0 0 3px;font-size:1.25rem}
     .weekly-planner-intro{margin:0;color:#64748b;line-height:1.35;font-size:.9rem}
     .weekly-planner-navigation{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;margin:10px 0}
@@ -225,7 +225,9 @@
     .weekly-planner-summary-text{font-size:.92rem;font-weight:750}
     .weekly-planner-progress{height:7px;margin-top:6px;border-radius:999px;background:#dbe2ea;overflow:hidden}
     .weekly-planner-progress span{display:block;width:0;height:100%;border-radius:inherit;background:#00a89f;transition:width .2s ease}
-    .weekly-planner-days{display:grid;gap:6px}
+    .weekly-planner-days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start}
+    .weekly-planner-day{min-width:0}
+    .weekly-planner-day.sunday{grid-column:1/-1}
     .weekly-planner-day{--planner-day:#00a89f;--planner-day-soft:#e6fffb;border:1px solid #dbe2ea;border-left:5px solid var(--planner-day);border-radius:12px;padding:6px 9px;background:#fff}
     .weekly-planner-day.monday{--planner-day:#00a89f;--planner-day-soft:#e6fffb}
     .weekly-planner-day.tuesday{--planner-day:#e67500;--planner-day-soft:#fff2df}
@@ -252,6 +254,7 @@
     .weekly-planner-save-status.is-saved{color:#087443}
     .weekly-planner-save-status.is-error{color:#b91c1c}
     @media(max-width:600px){
+      .weekly-planner-days{grid-template-columns:1fr}
       .weekly-planner{padding:10px}.weekly-planner-navigation{grid-template-columns:1fr 1fr;gap:6px}
       .weekly-planner-week-display{grid-column:1/-1;grid-row:1}.weekly-planner-navigation>button{width:100%;font-size:.8rem;padding:8px 5px}
       .weekly-planner-task{grid-template-columns:24px minmax(0,1fr) 58px 22px;gap:4px}
@@ -292,32 +295,6 @@
     <p class="sub">Was möchtest du üben?</p>
     <div id="portalQuarterGrades" hidden aria-live="polite"></div>
     <section id="studentPet" class="pet-compact" hidden aria-label="Mein Haustier"></section>
-    <section id="weeklyPlanner" class="weekly-planner" aria-labelledby="weeklyPlannerTitle">
-      <div class="weekly-planner-heading">
-        <div>
-          <h2 id="weeklyPlannerTitle">Mein Wochenlernplan</h2>
-          <p class="weekly-planner-intro">Plane Vokabeln oder Grammatik, trage die Minuten ein und hake Erledigtes ab.</p>
-        </div>
-      </div>
-      <div class="weekly-planner-navigation">
-        <button id="plannerPrevWeekBtn" class="secondary" type="button" aria-label="Vorherige Woche">← Vorwoche</button>
-        <div class="weekly-planner-week-display">
-          <strong id="plannerWeekLabel"></strong>
-          <button id="plannerThisWeekBtn" class="planner-this-week" type="button">Diese Woche</button>
-        </div>
-        <button id="plannerNextWeekBtn" class="secondary" type="button" aria-label="Nächste Woche">Nächste Woche →</button>
-      </div>
-      <div class="weekly-planner-options" role="group" aria-label="Wochenplan-Optionen">
-        <button id="plannerRepeatBtn" class="weekly-planner-option" type="button" aria-pressed="false" title="Lernbereiche und Minuten in folgende Wochen übernehmen, ohne die Erledigt-Häkchen">Jede Woche übernehmen</button>
-        <button id="plannerMultiBtn" class="weekly-planner-option" type="button" aria-pressed="false" title="Zusätzliche Lernaufgaben pro Tag ermöglichen">+ Mehr Einträge</button>
-      </div>
-      <div class="weekly-planner-summary" aria-live="polite">
-        <div class="weekly-planner-summary-text" id="plannerSummaryText"></div>
-        <div class="weekly-planner-progress" role="progressbar" aria-label="Geplante Lernzeit erledigt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="plannerProgressBar"></span></div>
-      </div>
-      <div id="plannerDays" class="weekly-planner-days"></div>
-      <div id="plannerSaveStatus" class="weekly-planner-save-status" role="status" aria-live="polite"></div>
-    </section>
 
     <a class="dictionary-entry" href="./woerterbuch.html" aria-label="Wörterbuch öffnen: Deutsch oder Spanisch suchen">
       <span class="dictionary-entry-title">📖 Wörterbuch</span>
@@ -346,6 +323,32 @@
         <span>Wochenberichte mit Lernzeit, richtigen Antworten und Karten zum Wiederholen</span>
       </button>
     </div>
+    <section id="weeklyPlanner" class="weekly-planner" aria-labelledby="weeklyPlannerTitle">
+      <div class="weekly-planner-heading">
+        <div>
+          <h2 id="weeklyPlannerTitle">Mein Wochenlernplan</h2>
+          <p class="weekly-planner-intro">Plane Vokabeln oder Grammatik, trage die Minuten ein und hake Erledigtes ab.</p>
+        </div>
+      </div>
+      <div class="weekly-planner-navigation">
+        <button id="plannerPrevWeekBtn" class="secondary" type="button" aria-label="Vorherige Woche">← Vorwoche</button>
+        <div class="weekly-planner-week-display">
+          <strong id="plannerWeekLabel"></strong>
+          <button id="plannerThisWeekBtn" class="planner-this-week" type="button">Diese Woche</button>
+        </div>
+        <button id="plannerNextWeekBtn" class="secondary" type="button" aria-label="Nächste Woche">Nächste Woche →</button>
+      </div>
+      <div class="weekly-planner-options" role="group" aria-label="Wochenplan-Optionen">
+        <button id="plannerRepeatBtn" class="weekly-planner-option" type="button" aria-pressed="false" title="Lernbereiche und Minuten in folgende Wochen übernehmen, ohne die Erledigt-Häkchen">Jede Woche übernehmen</button>
+        <button id="plannerMultiBtn" class="weekly-planner-option" type="button" aria-pressed="false" title="Zusätzliche Lernaufgaben pro Tag ermöglichen">+ Mehr Einträge</button>
+      </div>
+      <div class="weekly-planner-summary" aria-live="polite">
+        <div class="weekly-planner-summary-text" id="plannerSummaryText"></div>
+        <div class="weekly-planner-progress" role="progressbar" aria-label="Geplante Lernzeit erledigt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="plannerProgressBar"></span></div>
+      </div>
+      <div id="plannerDays" class="weekly-planner-days"></div>
+      <div id="plannerSaveStatus" class="weekly-planner-save-status" role="status" aria-live="polite"></div>
+    </section>
     <div id="studentAccountBox" class="student-account-box">
       <div id="guestAccountLink"><p class="tiny">Möchtest du deinen Lernfortschritt speichern und falsche Karteikarten später wiederholen?</p><a class="button secondary" href="konto.html?v=20261107-2">Zum persönlichen Lernbereich mit Zugangscode</a></div>
       <div id="studentLoggedIn" class="hidden"><strong id="studentAccountName"></strong><p class="tiny">Deine Kartenfortschritte werden diesem Schülerkonto zugeordnet.</p>
