@@ -150,7 +150,7 @@
     @media(max-width:600px){#quizFlashcard{min-height:95px;padding:12px;font-size:1rem}.quick-review-card{min-height:220px;padding:16px 16px 48px}.quick-review-options{gap:8px}}
     @media(max-width:600px){.flashcard{min-height:95px;padding:12px;font-size:1rem}.flashcard-question{padding:15px}.quiz-german{font-size:1.3rem}}
     @media(max-width:600px){.vocab-preview{padding:12px}.vocab-preview th,.vocab-preview td{padding:7px 4px;font-size:.9rem}}
-    .choice-vocab{background:#2563eb;color:#fff}
+    .choice-vocab{background:#2563eb;color:#fff}.choice-simulation{background:linear-gradient(135deg,#facc15,#fbbf24);color:#4b3000;grid-column:1/-1}.choice-simulation:hover{background:#fbbf24}.choice-simulation:focus-visible{outline:3px solid #eab308;outline-offset:3px}.simulation-options .choice-simulation{grid-column:1/-1}
     .choice-grammar{background:#7c3aed;color:#fff}.choice-tests{background:#ff7900;color:#fff;grid-column:1/-1}.choice-tests:hover{background:#ed6a00}.choice-tests:focus-visible{outline:3px solid #fdba74;outline-offset:3px}.choice-progress{background:#db2777;color:#fff;grid-column:1/-1}
     .choice-progress:hover{background:#be185d}
     .student-tests-panel{margin-top:16px;padding:0;border:0;border-radius:0;background:transparent;color:inherit}.student-tests-panel h2{margin:0 0 8px}.student-tests-status{color:#64748b}.student-tests-login{display:inline-flex;margin-top:10px;text-decoration:none}.student-test-period{margin-top:18px;padding:0;border:0;border-radius:0;background:transparent;color:inherit}.student-test-period h3{margin:0 0 10px;color:#9a3412}.student-test-result{margin:0;border:0;border-bottom:1px solid #fed7aa;border-radius:0;overflow:visible}.student-test-summary{list-style:none;display:grid;grid-template-columns:auto minmax(0,1.15fr) minmax(0,1fr) minmax(0,.75fr) minmax(0,1fr) 12px;align-items:center;gap:6px;min-height:52px;padding:12px 4px;cursor:pointer;background:transparent}.student-test-summary::-webkit-details-marker{display:none}.student-test-summary::after{content:"⌄";font-size:1.1rem;color:#9a3412}.student-test-result[open]>.student-test-summary::after{content:"⌃"}.student-test-date{white-space:nowrap;font-variant-numeric:tabular-nums}.student-test-grade,.student-test-score,.student-test-op,student-test-pz{white-space:nowrap;font-size:.9rem;font-weight:800;text-align:center}.student-test-detail{padding:10px 4px 14px;border-top:1px solid #ffedd5;background:transparent}.student-test-metrics{margin:0 0 12px;color:#64748b;font-size:.9rem}.student-test-question{margin:10px 0;padding:10px 0;border-bottom:1px solid #ffedd5;border-radius:0;background:transparent}.student-test-question:last-child{border-bottom:0}.student-test-question h3{margin:0 0 5px;font-size:.95rem}.student-test-question h3 span{font-weight:500;color:#64748b}.student-test-prompt{font-weight:700;margin-bottom:8px;overflow-wrap:anywhere}.student-test-answer{padding:8px 0;margin-top:6px;border-bottom:1px solid #fff1df;border-radius:0;background:transparent;overflow-wrap:anywhere}.student-test-answer:last-child{border-bottom:0}.student-test-answer.correct,.student-test-answer.partial,.student-test-answer.incorrect{border-left:0}.student-test-answer-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px}.student-test-answer-head span,.student-test-label{font-size:.84rem;color:#64748b}.student-test-answer.correct .student-test-answer-head span{color:#087443}.student-test-answer.partial .student-test-answer-head span{color:#b45309}.student-test-answer.incorrect .student-test-answer-head span{color:#b91c1c}@media(max-width:540px){.student-test-period{padding:0}.student-test-summary{grid-template-columns:auto minmax(0,1.15fr) minmax(0,1fr) minmax(0,.75fr) minmax(0,1fr) 9px;gap:2px;padding:10px 0;font-size:.64rem}.student-test-grade,.student-test-score,.student-test-op,student-test-pz{font-size:.64rem}.student-test-detail{padding:10px 4px}.student-test-question{padding:10px 0}}
@@ -327,14 +327,18 @@
     <div class="choice-grid">
       <button id="openVocabBtn" class="choice-btn choice-vocab" type="button">
         📚 Vokabeln
-        <span>Vokabelbereiche auswählen und eine Testsimulation durchführen</span>
+        <span>Karteikarten, Wiederholungen und Lernspiele</span>
       </button>
       <button id="openGrammarBtn" class="choice-btn choice-grammar" type="button">
         ✏️ Grammatik
-        <span>Konjugationen lernen oder Grammatiktests bearbeiten</span>
+        <span>Konjugationen, Satzübungen und Lernspiele</span>
+      </button>
+      <button id="openSimulationBtn" class="choice-btn choice-simulation" type="button">
+        📝 Testsimulation
+        <span>Erstelle deinen eigenen Probetest mit Vokabeln und/oder Grammatik</span>
       </button>
       <button id="openTestsBtn" class="choice-btn choice-tests" type="button" aria-expanded="false" aria-controls="studentTestsPanel">
-        📝 Tests
+        📋 Meine Tests &amp; Noten
         <span>Deine Quartalstests, Korrekturen und aktuellen Noten ansehen</span>
       </button>
       <button id="openProgressBtn" class="choice-btn choice-progress" type="button">
@@ -350,9 +354,19 @@
     </div>
   </section>
 
+  <section id="simulationChoiceCard" class="card hidden">
+    <div class="backline"><button id="simulationHomeBtn" class="secondary" type="button">← Zur Startseite</button></div>
+    <h1>Testsimulation</h1>
+    <div class="choice-grid simulation-options">
+      <button id="simVocabBtn" class="choice-btn choice-vocab" type="button">📚 Nur Vokabeln<span>Vokabelbereiche, Anzahl und Zeit selbst auswählen</span></button>
+      <button id="simGrammarBtn" class="choice-btn choice-grammar" type="button">✏️ Nur Grammatik<span>Grammatikthemen und Verb-Aufgaben auswählen</span></button>
+      <button id="simCombinedBtn" class="choice-btn choice-simulation" type="button">📚 ✏️ Vokabeln &amp; Grammatik<span>Beide Bereiche in einem Test kombinieren</span></button>
+    </div>
+  </section>
+
   <section id="testsChoiceCard" class="card hidden">
     <div class="backline"><button id="testsHomeBtn" class="secondary" type="button">← Zurück</button></div>
-    <h1>Tests</h1>
+    <h1>Meine Tests &amp; Noten</h1>
     <p class="sub">Hier findest du deine geschriebenen Tests, Korrekturen und Noten.</p>
     <section id="studentTestsPanel" class="student-tests-panel" aria-labelledby="studentTestsHeading">
       <h2 id="studentTestsHeading">Meine Tests und Noten</h2>
@@ -386,10 +400,6 @@
         <span class="grammar-choice-title"><span class="grammar-choice-icon" aria-hidden="true">⚡</span><span class="grammar-choice-label">Zeitformen-Fänger</span></span>
         <span class="grammar-choice-copy">Erkenne fallende Verbformen und ordne sie unter Zeitdruck der richtigen Zeitform zu.</span>
       </button>
-      <button id="openGrammarTestsBtn" class="choice-btn choice-test grammar-card-tests" type="button">
-        <span class="grammar-choice-title"><span class="grammar-choice-icon" aria-hidden="true">✅</span><span class="grammar-choice-label">Grammatiktests</span></span>
-        <span class="grammar-choice-copy">Konjugationen selbst eingeben und überprüfen</span>
-      </button>
       <button id="openGrammarSentencesBtn" class="choice-btn grammar-card-sentences" type="button">
         <span class="grammar-choice-title"><span class="grammar-choice-icon" aria-hidden="true">💬</span><span class="grammar-choice-label">Grammatik in Sätzen üben</span></span>
         <span class="grammar-choice-copy">Verbformen in einfachen Alltagssätzen anwenden</span>
@@ -419,10 +429,6 @@
       <button id="chooseVocabPairsBtn" class="choice-btn mode-btn grammar-card-pairs" type="button" aria-pressed="false">
         🧩 Vokabel-Paare
         <span>Finde in der gewählten Zeit möglichst viele passende spanische und deutsche Wörter.</span>
-      </button>
-      <button id="chooseVocabTestBtn" class="choice-btn mode-btn grammar-card-tests" type="button" aria-pressed="false">
-        📝 Testsimulation
-        <span>Wähle deine Vokabelbereiche, Aufgabenanzahl und Bearbeitungszeit.</span>
       </button>
       </div>
     </div>
@@ -1336,7 +1342,7 @@
     const info=vocabModeInfo[mode];
     $("vocabModeTitle").textContent=topicMode?"Thema selbst wählen":(info?.title||"");
     $("vocabModeIntro").textContent=topicMode?"Wähle genau einen Lernordner für deine Karteikarten.":(info?.intro||"");
-    $("vocabHomeBtn").textContent=menu?"← Zur Startseite":topicMode?"← Karteikarten-Training":"← Zu den Übungsformen";
+    $("vocabHomeBtn").textContent=menu?"← Zur Startseite":topicMode?"← Karteikarten-Training":mode==="test"?"← Zur Testsimulation":"← Zu den Übungsformen";
     $("testOptions").classList.toggle("hidden",mode!=="test");
     $("vocabListActions").classList.toggle("hidden",mode!=="list");
     $("cardPracticeOptions").classList.toggle("hidden",mode!=="cards");
@@ -1350,7 +1356,7 @@
       ?"Wähle genau einen Lernordner aus der passenden Unidad oder dem Quartal."
       :"Du kannst ganze Unidades oder nur einzelne Unterordner auswählen. Mehrere Bereiche lassen sich kombinieren.";
     $("cardTopicSelection").classList.toggle("hidden",!topicMode);
-    for(const [id,value] of [["chooseVocabTestBtn","test"],["chooseVocabListBtn","list"],
+    for(const [id,value] of [["chooseVocabListBtn","list"],
       ["chooseCardPracticeBtn","cards"],["chooseQuickReviewBtn","quick"],["chooseVocabPairsBtn","pairs"]]){
       $(id).setAttribute("aria-pressed",String(mode===value));
     }
@@ -1362,6 +1368,7 @@
   }
   function backVocabOneLevel(){
     if(vocabMode==="menu"){showPortal();return}
+    if(vocabMode==="test"){showSimulationMenu();return}
     if(vocabMode==="cards"&&vocabTopicSelectionOpen){
       vocabTopicSelectionOpen=false;
       setVocabMode("cards");
@@ -2387,6 +2394,7 @@
     $("setupCard").classList.add("hidden");
     $("doneCard").classList.add("hidden");
     $("fatalCard").classList.add("hidden");
+    $("simulationChoiceCard").classList.add("hidden");
     $("testArea").classList.remove("hidden");
     hideMsg($("testMsg"));
     renderQuestions(data.savedAnswers||[]);
@@ -2690,6 +2698,7 @@
     $("testArea").classList.add("hidden");
     $("doneCard").classList.add("hidden");
     $("fatalCard").classList.add("hidden");
+    $("portalCard").classList.add("hidden");$("simulationChoiceCard").classList.add("hidden");$("grammarChoiceCard").classList.add("hidden");$("testsChoiceCard").classList.add("hidden");
     setVocabMode("test");
     $("setupCard").classList.remove("hidden");
     hideMsg($("setupMsg"));
@@ -2722,7 +2731,8 @@
     $("testsChoiceCard").classList.add("hidden");
     $("openTestsBtn").setAttribute("aria-expanded","false");
     if(studentTestHistoryRefresh){clearInterval(studentTestHistoryRefresh);studentTestHistoryRefresh=null;}
-    if(location.hash==="#tests"||location.hash==="#grammatik")history.replaceState(null,"",location.pathname+location.search);
+    $("simulationChoiceCard").classList.add("hidden");
+    if(["#tests","#grammatik","#simulation"].includes(location.hash))history.replaceState(null,"",location.pathname+location.search);
     setVocabMode("menu");
     $("setupCard").classList.add("hidden");
     $("testArea").classList.add("hidden");
@@ -2731,6 +2741,16 @@
     window.scrollTo({top:0,behavior:"instant"});
   }
 
+  function showSimulationMenu(){
+    showPortal();$("portalCard").classList.add("hidden");$("simulationChoiceCard").classList.remove("hidden");
+    history.replaceState(null,"",location.pathname+location.search+"#simulation");window.scrollTo({top:0,behavior:"instant"});
+  }
+  $("openSimulationBtn").addEventListener("click",showSimulationMenu);
+  $("simulationHomeBtn").addEventListener("click",showPortal);
+  $("simVocabBtn").addEventListener("click",()=>{$("simulationChoiceCard").classList.add("hidden");$("portalCard").classList.add("hidden");$("setupCard").classList.remove("hidden");setVocabMode("test");window.scrollTo({top:0,behavior:"instant"})});
+  function goSimulationGrammar(combined){const params=new URLSearchParams();if(PERSONALIZED_MODE)params.set("personalisiert","1");if(combined)params.set("kombiniert","1");params.set("v","simulation-20261222");location.href="grammatik-uebung.html?"+params.toString()}
+  $("simGrammarBtn").addEventListener("click",()=>goSimulationGrammar(false));
+  $("simCombinedBtn").addEventListener("click",()=>goSimulationGrammar(true));
   $("openVocabBtn").addEventListener("click",()=>{
     $("portalCard").classList.add("hidden");
     $("grammarChoiceCard").classList.add("hidden");
@@ -2846,7 +2866,6 @@ const html="<!doctype html><html lang='de'><head><meta charset='utf-8'><meta nam
   }
   $("openProgressBtn").addEventListener("click",()=>location.href=studentAccountProfile?"lernfortschritt.html":"konto.html?next=report");
   $("grammarHomeBtn").addEventListener("click",showPortal);
-  $("chooseVocabTestBtn").addEventListener("click",()=>setVocabMode("test"));
   $("chooseVocabListBtn").addEventListener("click",()=>setVocabMode("list"));
   $("chooseCardPracticeBtn").addEventListener("click",()=>setVocabMode("cards"));
   $("chooseQuickReviewBtn").addEventListener("click",()=>setVocabMode("quick"));
@@ -2896,13 +2915,13 @@ const html="<!doctype html><html lang='de'><head><meta charset='utf-8'><meta nam
   });
   $("vocabHomeBtn").addEventListener("click",backVocabOneLevel);
   $("openConjugationsBtn").addEventListener("click",()=>{ location.href="grammatik.html"+(PERSONALIZED_MODE?"?personalisiert=1&v=grammatik-kompakt-20261119":"?v=grammatik-kompakt-20261119"); });
-  $("openGrammarTestsBtn").addEventListener("click",()=>{ location.href="grammatik-uebung.html"+(PERSONALIZED_MODE?"?personalisiert=1&v=grammatik-kompakt-20261119":"?v=grammatik-kompakt-20261119"); });
   $("openGrammarCardsBtn").addEventListener("click",()=>{ location.href=PERSONALIZED_MODE?"grammatik-karten.html?personalisiert=1&v=grammatik-kompakt-20261119":"grammatik-karten.html?v=grammatik-kompakt-20261119"; });
   $("openGrammarQuickBtn").addEventListener("click",()=>{
     location.href="grammatik-karten.html?"+(PERSONALIZED_MODE?"personalisiert=1&":"")+"schnell=1&v=grammatik-schnell-20261119";
   });
   $("openGrammarSentencesBtn").addEventListener("click",()=>{location.href="grammatik-saetze.html"+(PERSONALIZED_MODE?"?personalisiert=1&v=grammatik-kompakt-20261119":"?v=grammatik-kompakt-20261119")});
   if(location.hash==="#grammatik")$("openGrammarBtn").click();
+  if(location.hash==="#simulation")showSimulationMenu();
   $("openGrammarPairsBtn").addEventListener("click",()=>{ location.href=PERSONALIZED_MODE?"grammatik-paare.html?personalisiert=1&v=grammatik-kompakt-20261119":"grammatik-paare.html?v=grammatik-kompakt-20261119"; });
   $("openGrammarFangBtn").addEventListener("click",()=>{ location.href=PERSONALIZED_MODE?"grammatik-zeitenfaenger.html?personalisiert=1&v=grammatik-kompakt-20261119":"grammatik-zeitenfaenger.html?v=grammatik-kompakt-20261119"; });
   renderWeeklyPlanner();
