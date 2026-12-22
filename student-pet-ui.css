@@ -204,3 +204,7 @@
  #studentPet .pet-picture.pet-has-furniture{grid-template-columns:1fr;justify-items:center}
  #studentPet .pet-furniture{width:min(97%,390px)}
 }
+
+/* Toys sit behind the plush figures, independent of purchase/placement order. */
+#studentPet .pet-toy-basket .pet-furniture-item.pet-in-back{z-index:1}
+#studentPet .pet-toy-basket .pet-furniture-item:not(.pet-in-back){z-index:2}
