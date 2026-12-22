@@ -10,9 +10,9 @@
  function mount(root,client,{compact=false}={}){
    if(root.dataset.mounted)return;
    root.dataset.mounted="1";
-   let uid=null,data=null,loading=false,generation=0,received=Date.now(),timer=null,previewKey=null,shopCategory='Leckereien',washSelected=false;
+   let uid=null,data=null,loading=false,generation=0,received=Date.now(),timer=null,previewKey=null,shopCategory='Leckereien',washSelected=false,selectedItem=null,sceneIds=[],dragActive=false;
    const show=(html)=>{const first=root.hidden;root.innerHTML=html;root.hidden=false;if(first&&!compact&&location.hash==="#studentPet")requestAnimationFrame(()=>root.scrollIntoView({block:"start"}));};
-   const hide=()=>{root.hidden=true;root.replaceChildren();data=null;uid=null;previewKey=null;washSelected=false;generation++};
+   const hide=()=>{root.hidden=true;root.replaceChildren();data=null;uid=null;previewKey=null;washSelected=false;selectedItem=null;sceneIds=[];dragActive=false;generation++};
    function effectiveLeft(p){return p.secondsUntilLower==null?null:Math.max(0,p.secondsUntilLower-(data.paused?0:Math.floor((Date.now()-received)/1000)))}
    const statusText=p=>data.paused?"Dein Haustier macht gerade Ferien.":p.stage===0?"Dein Drache schläft tief und fest.":effectiveLeft(p)===0?"Zustand wird aktualisiert …":"Noch "+Math.ceil(effectiveLeft(p)/3600)+" Stunden bis „"+names[p.stage-1]+"“";
 
@@ -23,12 +23,69 @@
     return '<span class="'+cls+(art?' has-art':'')+'" aria-hidden="true">'+(art?'<img src="./assets/haustier/shop/'+art+'.webp" alt="">':escape(item.icon))+'</span>';
    }
    const ownedIds=()=>new Set((data?.shop?.owned||[]).map(x=>x.id));
+
+   const wearables=new Set(["schleife","schal","glitzerhausschuhe","kristallarmband","sonnenbrille","muetze"]);
+   const canUseExtras=()=>data?.pet?.stage===4;
+   const catalogItem=id=>data?.shop?.catalog?.find(i=>i.id===id);
+   const itemAvailable=id=>ownedIds().has(id)&&!!catalogItem(id)&&canUseExtras();
+   const selectionKey=()=>uid?"avanza-pet-scene-v1:"+uid:null;
+   function loadScene(){try{const v=JSON.parse(localStorage.getItem(selectionKey())||"[]");sceneIds=Array.isArray(v)?[...new Set(v.filter(x=>typeof x==="string"))].slice(0,30):[];}catch{sceneIds=[];}}
+   function saveScene(){try{const key=selectionKey();if(key)localStorage.setItem(key,JSON.stringify(sceneIds));}catch{}}
+   function reconcileScene(){if(!data?.shop)return;const o=ownedIds(),next=sceneIds.filter(id=>o.has(id)&&catalogItem(id)&&!catalogItem(id).consumable);if(next.length!==sceneIds.length){sceneIds=next;saveScene();}if(selectedItem&&(!o.has(selectedItem)||!canUseExtras()))selectedItem=null;}
+   const equipped=()=>canUseExtras()?sceneIds.filter(id=>wearables.has(id)&&itemAvailable(id)):[];
+   const placed=()=>canUseExtras()?sceneIds.filter(id=>!wearables.has(id)&&itemAvailable(id)):[];
+   function itemArt(id,cls){const i=catalogItem(id);return i?shopIcon(i,cls):"";}
    function trayHtml(){
-    if(!data?.shop||!data.pet)return "";
-    const owned=ownedIds(), items=data.shop.catalog.filter(i=>owned.has(i.id));
-    if(data.pet.stage!==4)return items.length?'<div class="pet-tray-note">Deine Extras liegen bereit, sobald dein Drache wieder überglücklich ist.</div>':"";
-    return '<div class="pet-tray"><strong>Meine Ablage</strong><div class="pet-tray-pieces">'+(items.length?items.map(i=>'<div class="pet-tray-piece">'+shopIcon(i,"pet-tray-icon")+'<span>'+escape(i.title)+'</span>'+(i.consumable?'<button type="button" class="pet-treat" data-shop-action="consume" data-item="'+escape(i.id)+'">Naschen</button>':'')+'</div>').join(""):'<span class="pet-tray-empty">Hier sammeln sich deine Extras.</span>')+'</div></div>';
+     if(!data?.shop||!data.pet)return "";
+     const owned=ownedIds(),items=data.shop.catalog.filter(i=>owned.has(i.id));
+     if(!canUseExtras())return items.length?'<div class="pet-tray-note">Deine Extras liegen bereit, sobald dein Drache wieder überglücklich ist.</div>':"";
+     const label=i=>sceneIds.includes(i.id)?(wearables.has(i.id)?"Ausziehen":"Zurücklegen"):i.consumable?"Geben":wearables.has(i.id)?"Anziehen":"Hinstellen";
+     return '<section class="pet-tray" aria-label="Meine Ablage"><strong>Meine Ablage</strong><p class="pet-tray-instruction" data-item-hint aria-live="polite">'+(selectedItem?"Tippe auf deinen Drachen.":items.length?"Wähle einen Gegenstand und tippe auf den Drachen – oder ziehe ihn zu ihm.":"Hier sammeln sich deine Extras.")+'</p><div class="pet-tray-pieces">'+items.map(i=>'<button type="button" class="pet-tray-piece'+(sceneIds.includes(i.id)?" is-in-use":"")+'" data-tray-item="'+escape(i.id)+'" aria-pressed="'+(selectedItem===i.id||sceneIds.includes(i.id))+'"'+(i.consumable&&data.paused?' disabled':'')+'>'+shopIcon(i,"pet-tray-icon")+'<span>'+escape(i.title)+'</span><small>'+label(i)+'</small></button>').join("")+'</div></section>';
    }
+   function dragonArt(s,compactArt=false){
+     const e=equipped(),isDressed=e.length>0,cls=compactArt?"pet-preview-image":"pet-dragon-img";
+     return '<div class="pet-dragon-art'+(isDressed?" pet-dragon-dressed":"")+(compactArt?" pet-preview-art":"")+'" data-outfit="'+escape(e.join(","))+'" data-stage="'+s+'"><img class="'+cls+'" src="'+images[s]+'" alt="'+escape(names[s])+'er Drache">'+(isDressed?'<canvas class="pet-outfit-canvas" width="340" height="286" role="img" aria-label="Drache mit seiner ausgewählten Kleidung"></canvas>':'')+'</div>';
+   }
+   function bindOutfit(){const art=root.querySelector(".pet-dragon-art"),c=art?.querySelector("canvas");if(c&&!c.dataset.started&&window.AvanzaPetOutfits){c.dataset.started="1";window.AvanzaPetOutfits.attach(c,equipped());}}
+   function placedHtml(){const ids=placed();return ids.length?'<div class="pet-placed-items" aria-label="Gegenstände beim Drachen">'+ids.map(id=>'<button type="button" data-return-item="'+escape(id)+'" title="Zurück auf die Ablage" aria-label="'+escape(catalogItem(id).title)+' zurücklegen">'+itemArt(id,"pet-placed-icon")+'</button>').join("")+'</div>':"";}
+   function selectExtra(id){
+     if(loading||!itemAvailable(id))return;
+     selectedItem=id;
+     root.querySelectorAll("[data-tray-item]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.trayItem===id||sceneIds.includes(b.dataset.trayItem))));
+     root.querySelector(".pet-picture")?.classList.add("pet-target-ready");
+     const hint=root.querySelector("[data-item-hint]");if(hint)hint.textContent="Tippe auf deinen Drachen oder ziehe den Gegenstand zu ihm.";
+   }
+   function useExtra(id){
+     if(loading||!itemAvailable(id))return;const item=catalogItem(id);selectedItem=null;
+     if(item.consumable){if(!data.paused)void act("consume",undefined,id);return;}
+     if(!sceneIds.includes(id))sceneIds.push(id);saveScene();render();
+   }
+   function returnExtra(id){if(loading||!itemAvailable(id))return;sceneIds=sceneIds.filter(x=>x!==id);selectedItem=null;saveScene();render();}
+   function bindScene(){
+     const target=root.querySelector(".pet-picture");if(!target||!canUseExtras())return;
+     if(selectedItem)target.classList.add("pet-target-ready");
+     const tapTarget=()=>{if(selectedItem)useExtra(selectedItem);};
+     target.addEventListener("click",tapTarget);
+     target.addEventListener("keydown",ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();tapTarget();}});
+     root.querySelectorAll("[data-return-item]").forEach(b=>b.addEventListener("click",ev=>{ev.stopPropagation();returnExtra(b.dataset.returnItem);}));
+     root.querySelectorAll("[data-tray-item]").forEach(b=>{
+       const id=b.dataset.trayItem;let start=null,ghost=null,suppressUntil=0;
+       function cleanup(){ghost?.remove();ghost=null;start=null;dragActive=false;}
+       b.addEventListener("click",()=>{if(Date.now()<suppressUntil||loading)return;if(sceneIds.includes(id))returnExtra(id);else selectExtra(id);});
+       b.addEventListener("pointerdown",e=>{if(e.button!==0||loading||!itemAvailable(id)||sceneIds.includes(id)||b.disabled)return;start={x:e.clientX,y:e.clientY,pointer:e.pointerId};try{b.setPointerCapture(e.pointerId);}catch{}});
+       b.addEventListener("pointermove",e=>{
+         if(!start||e.pointerId!==start.pointer)return;
+         if(!ghost&&Math.hypot(e.clientX-start.x,e.clientY-start.y)>9){
+           selectExtra(id);dragActive=true;ghost=document.createElement("div");ghost.className="pet-drag-ghost";ghost.innerHTML=itemArt(id,"pet-drag-art");document.body.append(ghost);
+         }
+         if(ghost){e.preventDefault();ghost.style.left=e.clientX+"px";ghost.style.top=e.clientY+"px";}
+       });
+       b.addEventListener("pointerup",e=>{if(!start||e.pointerId!==start.pointer)return;const wasDrag=!!ghost,rect=target.getBoundingClientRect();cleanup();if(wasDrag){suppressUntil=Date.now()+500;if(e.clientX>=rect.left&&e.clientX<=rect.right&&e.clientY>=rect.top&&e.clientY<=rect.bottom)useExtra(id);}});
+       b.addEventListener("pointercancel",cleanup);b.addEventListener("lostpointercapture",cleanup);
+     });
+   }
+   async function showSnack(id){const target=root.querySelector(".pet-picture");if(!target||!catalogItem(id))return;const snack=document.createElement("div");snack.className="pet-snack-effect";snack.innerHTML=itemArt(id,"pet-snack-art")+'<span>♥</span>';target.append(snack);await new Promise(resolve=>setTimeout(resolve,900));snack.remove();}
+
    function shopCards(){
     if(!data?.shop)return "";
     const sh=data.shop, owned=ownedIds();
@@ -58,7 +115,7 @@
    function bindShopActions(el){if(!el)return;el.querySelectorAll("[data-shop-action]").forEach(b=>b.onclick=()=>void act(b.dataset.shopAction,undefined,b.dataset.item));}
    function washReady(p){return !!(p?.elephantOwned&&!p.elephantClean&&!data.paused&&p.water===6&&p.food===6&&p.balance>=6);}
    function washHtml(p){
-     if(!p.elephantOwned)return "";
+     if(!p.elephantOwned)return '<section class="pet-wash-station pet-wash-locked" aria-label="Waschmaschine"><img class="pet-wash-locked-img" src="./assets/haustier/waschmaschine.webp" alt=""><div><strong>Waschmaschine</strong><p>🔒 Nach dem Kauf des Kuschelelefanten verfügbar.</p><span>'+coinIcon+' 6 Münzen pro Wäsche</span></div></section>';
      const can=washReady(p), selected=can&&washSelected;
      const hint=p.elephantClean?"Dein Kuschelelefant ist sauber.":data.paused?"Dein Haustier macht gerade Ferien.":p.water!==6||p.food!==6?"Versorge zuerst Wasser und Futter.":p.balance<6?"Noch "+(6-p.balance)+" Münzen bis zur nächsten Wäsche.":selected?"Tippe auf die Waschmaschine, um die Wäsche zu starten.":"Tippe den Elefanten an oder ziehe ihn in die Waschmaschine.";
      return '<section class="pet-wash-station'+(selected?' pet-wash-selected':'')+(p.elephantClean?' pet-wash-clean':'')+'" aria-label="Kuschelelefant waschen"><div class="pet-wash-head"><strong>Waschmaschine</strong><span>'+coinIcon+' 6 Münzen</span></div><div class="pet-wash-scene"><button type="button" class="pet-wash-plush" data-wash-plush aria-pressed="'+selected+'" aria-label="Kuschelelefant auswählen" draggable="'+can+'"'+(can?'':' disabled')+'>'+elephantIcon+'<span>Kuschelelefant</span></button><span class="pet-wash-arrow" aria-hidden="true">→</span><button type="button" class="pet-wash-machine" data-wash-machine aria-label="Kuschelelefant waschen, 6 Münzen"'+(selected?'':' disabled')+'><span class="pet-wash-machine-art"><img class="pet-wash-machine-img" src="./assets/haustier/waschmaschine.webp" alt=""><span class="pet-wash-drum" aria-hidden="true">'+elephantIcon+'<i></i><i></i><i></i></span></span><span>Waschen</span></button></div><p class="pet-wash-status" aria-live="polite">'+escape(hint)+'</p></section>';
@@ -67,6 +124,7 @@
      const station=root.querySelector(".pet-wash-station");
      if(!station)return;
      const plush=station.querySelector("[data-wash-plush]"),machine=station.querySelector("[data-wash-machine]"),hint=station.querySelector(".pet-wash-status");
+     if(!plush||!machine||!hint)return;
      const select=()=>{
        if(loading||!washReady(data?.pet))return;
        washSelected=true;
@@ -83,13 +141,15 @@
    }
    function render(){
     if(!data?.enabled){root.hidden=true;root.replaceChildren();previewKey=null;return;}
+    reconcileScene();
     if(compact){
-      const p=data.pet,s=p?.stage??0,key=JSON.stringify([p?.name,s,p?.balance,data.paused]);
+      const p=data.pet,s=p?.stage??0,key=JSON.stringify([p?.name,s,p?.balance,data.paused,equipped()]);
       if(!root.hidden&&previewKey===key)return;
       previewKey=key;
-      const prev=root.querySelector('.pet-preview-image');
-      show('<a class="pet-preview-link" href="./konto.html?v=20261219-waschmaschine#studentPet"><img class="pet-preview-image" src="'+images[s]+'" alt="'+escape(names[s])+'"><span class="pet-preview-copy"><span class="pet-preview-title">Mein Haustier</span><strong>'+escape(p?.name||'Dein kleiner Drache')+'</strong><span class="pet-preview-status">'+(p?icons[s]+' '+names[s]:'Gib deinem Drachen einen Namen')+'</span></span><span class="pet-preview-right">'+(p?'<span class="pet-preview-coins">'+coinIcon+' '+p.balance+'</span>':'')+'<span class="pet-preview-cta">'+(p?'Versorgen':'Aufnehmen')+' →</span></span></a>');
-      if(prev&&prev.getAttribute('src')===images[s])root.querySelector('.pet-preview-image').replaceWith(prev);
+      const prev=root.querySelector('.pet-dragon-art');
+      show('<a class="pet-preview-link" href="./konto.html?v=20261222-haustier-extras#studentPet">'+dragonArt(s,true)+'<span class="pet-preview-copy"><span class="pet-preview-title">Mein Haustier</span><strong>'+escape(p?.name||'Dein kleiner Drache')+'</strong><span class="pet-preview-status">'+(p?icons[s]+' '+names[s]:'Gib deinem Drachen einen Namen')+'</span></span><span class="pet-preview-right">'+(p?'<span class="pet-preview-coins">'+coinIcon+' '+p.balance+'</span>':'')+'<span class="pet-preview-cta">'+(p?'Versorgen':'Aufnehmen')+' →</span></span></a>');
+      const current=root.querySelector('.pet-dragon-art');if(prev&&current&&prev.dataset.stage===current.dataset.stage&&prev.dataset.outfit===current.dataset.outfit)current.replaceWith(prev);
+      bindOutfit();
       return;
     }
     if(!data.pet){
@@ -105,15 +165,17 @@
     const practice=s===4?'Die Versorgung ist vollständig.':p.missingCoins>0?p.practiceMinutes+" Minuten Übungszeit fehlen.":"Du hast genug Münzen. Jetzt kannst du deinen Drachen versorgen.";
     const disabled=b=>b?' disabled':'', frozen=data.paused;
     // Keep the existing img element when the state has not changed so GIF/WebP loops are not restarted by polling.
-    const prev=root.querySelector(".pet-picture img"), renameOpen=root.querySelector(".pet-rename")?.open;
+    const prev=root.querySelector(".pet-picture .pet-dragon-art"), renameOpen=root.querySelector(".pet-rename")?.open;
     show('<header class="pet-line pet-header"><div><span class="pet-sub">Mein Drache</span><h2>'+escape(p.name)+'</h2><strong style="color:'+colors[s]+'">'+icons[s]+' '+names[s]+'</strong></div><strong class="pet-coins" aria-label="Münzkonto">'+coinIcon+' '+p.balance+'</strong></header>'+
     '<details class="pet-details pet-rename"'+(renameOpen?' open':'')+'><summary>✏️ Namen ändern</summary><form class="pet-name-form"><label>Neuer Name<input name="name" maxlength="24" required value="'+escape(p.name)+'"></label><button type="submit">Speichern</button></form></details>'+
-    '<div class="pet-picture"><img src="'+images[s]+'" alt="'+escape(names[s])+'er Drache"></div>'+trayHtml()+
+    '<div class="pet-picture'+(s===4?' pet-play-scene':'')+'"'+(s===4?' tabindex="0" role="group" aria-label="Dein Drache: gewählten Gegenstand hier benutzen"':'')+'>'+dragonArt(s)+placedHtml()+'</div>'+trayHtml()+
     '<div class="pet-segments" aria-label="Zustandsbalken">'+bar+'</div><div class="pet-info pet-up"><strong>'+escape(up)+'</strong><span>'+escape(practice)+'</span></div><div class="pet-info pet-down"><strong data-pet-countdown>'+escape(statusText(p))+'</strong><span>Wenn du dein Haustier nicht weiter versorgst.</span></div>'+
     meter("Wasser",p.water,"#58ace0",waterIcon)+meter("Futter",p.food,"#eda456",foodIcon)+meter("Kuscheltier",p.elephantClean?6:0,"#e780b0",elephantIcon)+
     '<div class="pet-actions"><button type="button" class="pet-primary" data-action="water"'+disabled(frozen||p.water===6||p.balance<1)+'>'+waterIcon+'<span>Wasser geben · '+coinIcon+' 1 Münze</span></button><button type="button" class="pet-primary" data-action="food"'+disabled(frozen||p.food===6||p.balance<1)+'>'+foodIcon+'<span>Füttern · '+coinIcon+' 1 Münze</span></button>'+(!p.elephantOwned?'<button type="button" class="pet-wide" data-action="elephant"'+disabled(frozen||p.water!==6||p.food!==6||p.balance<6)+'>'+elephantIcon+'<span>Kuschelelefant kaufen · '+coinIcon+' 6 Münzen</span></button>':'')+'</div>'+washHtml(p)+
     '<p class="pet-note" aria-live="polite"></p><p class="pet-foot">Pro 5 zusammenhängenden aktiven Lernminuten erhältst du automatisch eine Münze. Diese Woche: '+p.weeklyCoins+' '+coinIcon+'.</p>'+shopHtml());
-    if(prev&&prev.getAttribute("src")===images[s])root.querySelector(".pet-picture img").replaceWith(prev);
+    const current=root.querySelector(".pet-picture .pet-dragon-art");if(prev&&current&&prev.dataset.stage===current.dataset.stage&&prev.dataset.outfit===current.dataset.outfit)current.replaceWith(prev);
+    bindOutfit();
+    bindScene();
     root.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>void act(b.dataset.action)));
     root.querySelector("form").addEventListener("submit",e=>{e.preventDefault();void act("rename",String(new FormData(e.target).get("name")))});
     bindShop();
@@ -132,6 +194,7 @@
       if(gen!==generation||(await client.auth.getSession()).data?.session?.user?.id!==owner)return;
       if(r.error||!r.data)throw Error("Haustier momentan nicht erreichbar.");
       data=r.data;received=Date.now();
+      if(action==="consume"&&!data.error&&item){await showSnack(item);if(gen!==generation)return;}
       if(wasWash&&!data.error&&data.pet?.elephantClean){
         message("🫧 Der Elefant wird gewaschen …");
         washSelected=false;
@@ -153,9 +216,9 @@
     }catch(e){if(gen===generation){if(data?.enabled){render();message("Verbindung unterbrochen. Versuche es gleich erneut.");}else root.hidden=true;}}
     finally{loading=false;if(gen!==generation&&uid)void act("get");}
    }
-   function refresh(userId){if(!userId){hide();return;}if(uid!==userId){hide();uid=userId;}void act("get")}
+   function refresh(userId){if(!userId){hide();return;}if(uid!==userId){hide();uid=userId;loadScene();}void act("get")}
    function tick(){
-    if(!uid||document.visibilityState==="hidden"||loading||data?.enabled===false||(compact&&root.closest(".card.hidden")))return;
+    if(!uid||document.visibilityState==="hidden"||loading||dragActive||data?.enabled===false||(compact&&root.closest(".card.hidden")))return;
     if(data?.pet){const el=root.querySelector("[data-pet-countdown]");if(el)el.textContent=statusText(data.pet);
      const fill=root.querySelector('[aria-current="true"] .pet-track i');if(fill&&data.pet.stage>0)fill.style.width=Math.max(0,Math.min(100,effectiveLeft(data.pet)/data.pet.stageDurationSeconds*100))+"%";}
     if(!data||Date.now()-received>=30000||data.pet&&effectiveLeft(data.pet)===0)void act("get");

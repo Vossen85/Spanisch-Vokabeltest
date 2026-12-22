@@ -119,3 +119,40 @@
 @keyframes avanzaDrum{to{transform:rotate(360deg)}}
 @keyframes avanzaBubble{0%{transform:translateY(12px);opacity:.2}50%{opacity:1}100%{transform:translateY(-28px);opacity:.15}}
 @media(prefers-reduced-motion:reduce){#studentPet .pet-wash-drum *{animation:none!important}}
+
+/* Owned extras: wearable layers, tappable tray, and visible locked washing machine. */
+#studentPet .pet-dragon-art{position:relative;display:grid;place-items:center;min-width:0;width:100%;height:100%}
+#studentPet .pet-dragon-img{max-width:100%;max-height:210px;object-fit:contain}
+#studentPet .pet-picture.pet-play-scene{height:auto;min-height:220px;grid-template-rows:auto auto;position:relative;padding:5px}
+#studentPet .pet-play-scene .pet-dragon-art{height:220px}
+#studentPet .pet-play-scene .pet-dragon-dressed{height:258px}
+#studentPet .pet-outfit-canvas{display:none;max-width:100%;max-height:100%;object-fit:contain}
+#studentPet .pet-outfit-canvas.pet-outfit-ready{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#studentPet .pet-dragon-art:has(.pet-outfit-ready)>img{visibility:hidden}
+#studentPet .pet-preview-art{width:96px;height:96px;flex:0 0 96px}
+#studentPet .pet-preview-art .pet-preview-image{width:100%;height:100%;object-fit:contain}
+@media(max-width:480px){#studentPet .pet-preview-art{width:64px;height:72px;flex:0 0 64px}}
+#studentPet .pet-placed-items{display:flex;align-items:end;justify-content:center;gap:6px;max-width:100%;flex-wrap:wrap;padding:2px 6px 6px}
+#studentPet .pet-placed-items button{border:1px solid transparent;background:transparent;padding:2px;border-radius:12px}
+#studentPet .pet-placed-items button:hover,#studentPet .pet-placed-items button:focus-visible{border-color:#b9d8bd}
+#studentPet .pet-placed-icon{display:block;width:clamp(43px,12vw,70px);height:clamp(43px,12vw,70px)}
+#studentPet .pet-placed-icon img{width:100%;height:100%;object-fit:contain}
+#studentPet .pet-target-ready{outline:2px dashed #86c7ac;outline-offset:-3px;background:#eef9ed;cursor:pointer}
+#studentPet .pet-tray-instruction{font-size:.77rem;line-height:1.35;margin:5px 0;color:#6b6259}
+#studentPet .pet-tray-pieces{flex-wrap:wrap;justify-content:flex-start;border-radius:13px;overflow:visible;padding:7px;gap:6px}
+#studentPet button.pet-tray-piece{flex:1 1 77px;max-width:101px;min-width:66px;background:#fff9ed;border:1px solid #e8dccb;touch-action:none;user-select:none;cursor:grab;padding:5px 3px;color:#664f32;overflow-wrap:anywhere;line-height:1.15;font-size:.72rem}
+#studentPet button.pet-tray-piece img{pointer-events:none}
+#studentPet button.pet-tray-piece small{font-size:.66rem;color:#46745a;font-weight:650}
+#studentPet button.pet-tray-piece[aria-pressed=true]{border:2px solid #92c8a9;background:#e7f6ec}
+#studentPet button.pet-tray-piece.is-in-use small{color:#66776b}
+.pet-drag-ghost{position:fixed;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);width:70px;height:70px;background:#fff9efbd;border-radius:12px;box-shadow:0 4px 12px #20362b33;display:grid;place-items:center}
+.pet-drag-art{display:block;width:62px;height:62px}.pet-drag-art img{width:100%;height:100%;object-fit:contain}
+#studentPet .pet-snack-effect{position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);pointer-events:none;display:grid;justify-items:center;animation:avanzaSnack .9s ease-in-out forwards}
+#studentPet .pet-snack-art{display:block;width:80px;height:80px}#studentPet .pet-snack-art img{width:100%;height:100%;object-fit:contain}
+#studentPet .pet-snack-effect span:not(.pet-snack-art){font-size:30px;color:#f17ca2}
+@keyframes avanzaSnack{0%{opacity:0;transform:translate(-50%,25%) scale(.8)}25%{opacity:1}55%{opacity:1;transform:translate(-50%,-65%) scale(1)}100%{opacity:0;transform:translate(-50%,-90%) scale(.3)}}
+#studentPet .pet-wash-locked{display:flex;align-items:center;gap:12px;padding:8px 12px}
+#studentPet .pet-wash-locked-img{width:78px;height:78px;object-fit:contain;flex:0 0 78px}
+#studentPet .pet-wash-locked p{margin:4px 0;font-size:.8rem;color:#55756e;line-height:1.35}
+#studentPet .pet-wash-locked span{font-size:.78rem;color:#806233}
+@media(prefers-reduced-motion:reduce){#studentPet .pet-snack-effect{animation:none}}
