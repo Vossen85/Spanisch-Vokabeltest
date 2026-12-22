@@ -15,7 +15,7 @@ function grading(value){const n=number(value);return n>=1?"good":n>0?"partial":"
 function noControl(value){return String(value??"").replace(/[\x00-\x1f]/g," ")}
 function titleBlock(doc,kind,result){
  const isGrammar=kind==="grammar",summary=result.summary||{};
- const title=isGrammar?"Grammatik-Testsimulation":"Vokabel-Testsimulation";
+ const title=kind==="combined"?"Kombinierte Testsimulation":isGrammar?"Grammatik-Testsimulation":"Vokabel-Testsimulation";
  doc.setFont("helvetica","bold");doc.setFontSize(17);doc.setTextColor(23,32,51);
  doc.text(title+" – Auswertung",MARGIN,19);
  doc.setFont("helvetica","normal");doc.setFontSize(9);doc.setTextColor(71,85,105);
@@ -32,6 +32,14 @@ function titleBlock(doc,kind,result){
  for(let i=0;i<labels.length;i++)doc.text(noControl(labels[i]),positions[i],39,{maxWidth:widths[i]});
  doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(71,85,105);
  doc.text("Grün = richtig     Orange = teilweise richtig     Rot = falsch",MARGIN,52);
+ if(kind==="combined"&&summary.gradeBreakdown){
+  const b=summary.gradeBreakdown;
+  doc.setFont("helvetica","bold");doc.setFontSize(9);doc.setTextColor(23,32,51);
+  doc.text("Vokabeln: "+points(b.vocabulary.points)+" / "+points(b.vocabulary.maxPoints)+" P. · Note "+val(b.vocabulary.grade)+" · "+points(b.vocabulary.upperSchoolPoints)+" OP",MARGIN,59);
+  doc.text("Grammatik: "+points(b.grammar.points)+" / "+points(b.grammar.maxPoints)+" P. · Note "+val(b.grammar.grade)+" · "+points(b.grammar.upperSchoolPoints)+" OP",MARGIN,65);
+  doc.setFont("helvetica","normal");doc.setFontSize(8);doc.text("Gesamtnote: beide Teilnoten je 50 % (Mittelwert der Oberstufenpunkte).",MARGIN,71);
+  return 79;
+ }
  return 57;
 }
 function scoreStyle(data,pointsForRow,answerColumn,wholeRow=false){
@@ -121,7 +129,12 @@ function download(kind,result){
  if(typeof doc.autoTable!=="function")throw new Error("PDF-Tabellenbibliothek nicht geladen. Bitte die Druckfunktion verwenden.");
  let y=titleBlock(doc,kind,result);
  const corrections=Array.isArray(result.corrections)?result.corrections:[];
- y=kind==="grammar"?grammar(doc,corrections,y):vocab(doc,corrections,y);
+ if(kind==="combined"){
+  const vocabItems=corrections.filter(q=>q.questionKind==="vocab"),grammarItems=corrections.filter(q=>q.questionKind!=="vocab");
+  const heading=(label,at)=>{if(at>255){doc.addPage();at=17}doc.setFont("helvetica","bold");doc.setFontSize(12);doc.setTextColor(23,32,51);doc.text(label,MARGIN,at);return at+5};
+  if(vocabItems.length)y=vocab(doc,vocabItems,heading("Teil 1 – Vokabeln",y));
+  if(grammarItems.length)y=grammar(doc,grammarItems,heading("Teil 2 – Grammatik",y));
+ }else y=kind==="grammar"?grammar(doc,corrections,y):vocab(doc,corrections,y);
  gradeScale(doc,y);
  const pages=doc.internal.getNumberOfPages();
  for(let page=1;page<=pages;page++){
@@ -130,7 +143,7 @@ function download(kind,result){
   doc.text("Seite "+page+" / "+pages,198,288,{align:"right"});
  }
  const date=new Date().toISOString().slice(0,10);
- doc.save("Avanza_"+(kind==="grammar"?"Grammatik":"Vokabeln")+"_Testsimulation_"+date+".pdf");
+ doc.save("Avanza_"+(kind==="combined"?"Kombiniert":kind==="grammar"?"Grammatik":"Vokabeln")+"_Testsimulation_"+date+".pdf");
 }
 global.AvanzaSimulationReport={download};
 })(window);
