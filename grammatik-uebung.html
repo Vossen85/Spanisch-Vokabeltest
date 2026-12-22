@@ -53,6 +53,8 @@ a.btn{text-decoration:none;display:inline-block;border-radius:10px;padding:12px 
 .group-fold{min-width:36px;width:36px;height:36px;padding:5px;border-radius:9px;font-size:1.1rem}
 .group>.topics{padding:9px 11px 12px;border-top:1px solid #50515a}
 @media(max-width:650px){.group-head{min-height:59px;padding:8px 10px;align-items:center;flex-direction:row}.group-fold{align-self:center}}
+
+.sim-vocab{margin-bottom:26px;padding-bottom:22px;border-bottom:1px solid #dbe2ea}.sim-vocab .unit-group,.sim-vocab .quarter-block{border:1px solid #cbd5e1;border-radius:12px;margin:6px 0;padding:10px}.sim-vocab .unit-head,.sim-vocab .quarter-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.sim-vocab .unit-label,.sim-vocab .quarter-label,.sim-vocab .folder-row{display:flex;align-items:center;gap:8px;font-weight:650;cursor:pointer}.sim-vocab .unit-title-wrap{display:flex;gap:7px;flex-wrap:wrap}.sim-vocab .count,.sim-vocab .quarter-title{font-size:.84rem;font-weight:500;opacity:.8;margin-left:4px}.sim-vocab .children,.sim-vocab .quarter-children{padding:9px 0 0 8px}.sim-vocab .folder-row{margin:8px 0;font-weight:500}.sim-vocab .toggle,.sim-vocab .quarter-toggle{padding:7px 10px;background:#e2e8f0;color:#172033;font-size:.86rem}.sim-vocab input[type=checkbox]{width:19px;height:19px;accent-color:#0f766e;flex:none}.sim-part-tabs{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}.sim-part-tabs button{flex:1;background:#e2e8f0;color:#172033}.sim-part-tabs button[aria-pressed=true]{background:#4753bf;color:#fff}.sim-grade-breakdown{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}.sim-grade-breakdown>div{border:1px solid #cbd5e1;border-radius:13px;padding:12px}.sim-grade-breakdown strong{display:block;font-size:1.2rem;margin-top:3px}.sim-question-section h3{margin:8px 0;color:#4f46e5}.sim-vocab .quarter-title{display:block} @media(max-width:650px){.sim-grade-breakdown{grid-template-columns:1fr}}
 </style>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="¡Avanza!">
@@ -64,11 +66,12 @@ a.btn{text-decoration:none;display:inline-block;border-radius:10px;padding:12px 
 <body><div class="wrap">
   <header class="avanza-home-header"><a class="avanza-home-link" href="uebung.html" data-home-target="uebung.html" aria-label="Zur Startseite ¡Avanza!" title="Zur Startseite"><img src="./icons/avanza-schueler.svg" alt="¡Avanza! Startseite"></a></header>
 <section id="setupCard" class="card">
-<div class="backline"><button id="backBtn" class="secondary" type="button">← Zurück zu Grammatik</button></div>
-<h1>Spanisch – Grammatiktraining</h1>
-<p class="sub">Stelle dir selbst eine Grammatik-Testsimulation zusammen und überprüfe deine Konjugationen.</p>
+<div class="backline"><button id="backBtn" class="secondary" type="button">← Zur Testsimulation</button></div>
+<h1 id="setupTitle">Grammatik-Testsimulation</h1>
+<p class="sub" id="setupIntro">Stelle dir selbst eine Grammatik-Testsimulation zusammen und überprüfe deine Konjugationen.</p>
+<div id="vocabSetup" class="sim-vocab hidden"><h2>1. Vokabelbereiche auswählen</h2><p class="tiny">Wähle ganze Unidades, Quartale oder einzelne Lernordner.</p><div id="unitsBox"><p class="muted">Vokabelbereiche werden geladen …</p></div><label class="field" for="vocabCount">Anzahl der Vokabeln</label><input id="vocabCount" type="number" min="1" max="499" value="20"></div>
 
-<h2 style="margin-top:24px">1. Grammatikbereiche auswählen</h2>
+<h2 id="grammarHeading" style="margin-top:24px">1. Grammatikbereiche auswählen</h2>
 <p class="tiny">Wähle mindestens einen Bereich. Über „Verben auswählen“ kannst du bestimmte Verben fest in deinen Test aufnehmen.</p>
 <div id="groups" class="groups"><div class="muted">Grammatikbereiche werden geladen …</div></div>
 
@@ -78,7 +81,7 @@ a.btn{text-decoration:none;display:inline-block;border-radius:10px;padding:12px 
 <div><span class="tiny">Automatisch ergänzt</span><strong id="sumRandom">10</strong></div>
 </div>
 
-<h2 style="margin-top:26px">2. Test festlegen</h2>
+<h2 id="testHeading" style="margin-top:26px">2. Test festlegen</h2>
 <div class="row">
 <div><label class="field" for="questionCount">Anzahl der Verb-Aufgaben</label><input id="questionCount" type="number" min="1" max="100" value="10"></div>
 <div><label class="field" for="durationMinutes">Bearbeitungszeit in Minuten</label><input id="durationMinutes" type="number" min="1" max="300" value="20"></div>
@@ -94,14 +97,14 @@ a.btn{text-decoration:none;display:inline-block;border-radius:10px;padding:12px 
 <div class="topbar-inner"><div><h1 id="exerciseTimes" class="tense-heading" aria-live="polite"></h1><div id="saveState" class="tiny">Noch nicht gespeichert</div></div><div><span id="answered">0</span> Felder ausgefüllt</div><div id="timer" class="timer">00:00</div></div>
 <div id="chars" class="chars"><button type="button">á</button><button type="button">é</button><button type="button">í</button><button type="button">ó</button><button type="button">ú</button><button type="button">ü</button><button type="button">ñ</button><button type="button">¿</button><button type="button">¡</button></div>
 </div>
-<section class="card"><h2>Dein Test</h2><p class="tiny">Das spanische Verb und die Zeit/Form sind vorgegeben. Trage die deutsche Bedeutung und anschließend die verlangten Formen ein.</p><div id="questions"></div>
+<section class="card"><h2>Dein Test</h2><p class="tiny hidden" id="mixedTestIntro">Bearbeite beide Testteile. Die Zeit läuft für den gesamten Test weiter, auch beim Wechsel.</p><div id="partTabs" class="sim-part-tabs hidden"><button type="button" id="partVocab" aria-pressed="true">📚 Vokabeln</button><button type="button" id="partGrammar" aria-pressed="false">✏️ Grammatik</button></div><p id="partHelp" class="tiny">Das spanische Verb und die Zeit/Form sind vorgegeben. Trage die deutsche Bedeutung und anschließend die verlangten Formen ein.</p><div id="questions"></div>
 <div class="actions"><button id="submitBtn" class="primary" type="button">Test endgültig abgeben</button></div><div id="testMsg" class="msg"></div></section>
 </section>
 
 <section id="doneCard" class="card hidden">
-<h1>Dein Ergebnis</h1><p class="sub">Die Grammatik-Testsimulation wurde automatisch ausgewertet.</p>
+<h1>Dein Ergebnis</h1><p class="sub" id="resultIntro">Die Grammatik-Testsimulation wurde automatisch ausgewertet.</p>
 <div class="resultbox"><div><span class="tiny">Punkte</span><strong id="donePoints">—</strong></div><div><span class="tiny">Prozent</span><strong id="donePercent">—</strong></div><div><span class="tiny">Note</span><strong id="doneGrade">—</strong></div><div><span class="tiny">Oberstufenpunkte</span><strong id="doneOP">—</strong></div></div>
-<div class="note"><strong>Bewertung:</strong> 1 Punkt = richtig · 0,5 Punkte = nur Akzent- bzw. Groß-/Kleinschreibungsfehler · 0 Punkte = falsch.</div>
+<div id="gradeBreakdown" class="sim-grade-breakdown hidden"></div><div class="note" id="resultRule"><strong>Bewertung:</strong> 1 Punkt = richtig · 0,5 Punkte = nur Akzent- bzw. Groß-/Kleinschreibungsfehler · 0 Punkte = falsch.</div>
 <h2 style="margin-top:26px">Fehler und Hinweise</h2><div id="mistakes"></div>
 <div class="actions"><a id="printLink" class="btn primary" href="#" target="_blank" rel="noopener">Auswertung ansehen / PDF herunterladen</a><button id="repeatBtn" class="secondary" type="button">Noch einmal mit derselben Auswahl</button><button id="newSelectionBtn" class="secondary" type="button">← Zurück zur Auswahl</button></div>
 </section>
@@ -111,7 +114,19 @@ const SUPABASE_URL="https://jzolxrqrrljwpmjbdxmo.supabase.co";
 const SUPABASE_KEY="sb_publishable_AGUrdmy8nEQZJlPfgd9qbw_J6xkojrj";
 const $=id=>document.getElementById(id);
 let catalog=[],questions=[],accessToken="",deadlineAt=null,timerHandle=null,saveHandle=null,lastFocusedInput=null,submitting=false,lastConfig=null;
-const storageKey="spanischGrammarPracticeToken";
+const COMBINED_MODE=new URLSearchParams(location.search).get("kombiniert")==="1";
+const storageKey=COMBINED_MODE?"spanischCombinedPracticeToken":"spanischGrammarPracticeToken";
+let activePart=COMBINED_MODE?"vocab":"grammar",activityIds={},activityQueue=Promise.resolve(),shownResultToken="",vocabLoaded=!COMBINED_MODE;
+if(COMBINED_MODE){
+ document.title="Avanza – Kombinierte Testsimulation";
+ $("setupTitle").textContent="Vokabeln & Grammatik";
+ $("setupIntro").textContent="Stelle einen gemeinsamen Probetest mit beiden Bereichen zusammen.";
+ $("vocabSetup").classList.remove("hidden");$("grammarHeading").textContent="2. Grammatikbereiche auswählen";$("testHeading").textContent="3. Test festlegen";
+ $("durationMinutes").value="30";
+ $("partTabs").classList.remove("hidden");$("mixedTestIntro").classList.remove("hidden");
+ $("resultIntro").textContent="Dein kombinierter Probetest wurde automatisch ausgewertet.";
+ $("resultRule").innerHTML="<strong>Bewertung:</strong> Vokabeln: ein kleiner Fehler (Artikel, Verbindungswort, Akzent oder Groß-/Kleinschreibung) = 0,5 Punkte; zwei kleine Fehler oder ein falsch geschriebenes Hauptwort = 0 Punkte. Grammatik: 1 Punkt pro richtiger Teilantwort, 0,5 bei Akzent-/Groß-Kleinschreibungsfehler. Beide Teilnoten gehen gleichgewichtet in die Gesamtnote ein.";
+}
 let activitySessionId=null,activityContext=null,activityHeartbeat=null,activityLastInteraction=Date.now();
 function noteActivity(){activityLastInteraction=Date.now()}
 ["pointerdown","keydown","touchstart"].forEach(name=>document.addEventListener(name,noteActivity,{passive:true}));
@@ -121,34 +136,191 @@ function getActivityClient(){
  window.avanzaStudentClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{storageKey:"avanza-student-auth-token",persistSession:true,autoRefreshToken:true}});
  return window.avanzaStudentClient;
 }
-async function startTrackedActivity(){
- const client=getActivityClient();if(!client)return null;
- const {data:session}=await client.auth.getSession();if(!session?.session)return null;
- activityContext={activityType:"grammar",mode:"test",groupKey:(lastConfig?.topicIds||[]).join(",")};
- if(activityHeartbeat)clearInterval(activityHeartbeat);
- activitySessionId=null;
- const {data,error}=await client.functions.invoke("learning-activity",{body:{action:"start",...activityContext}});
- if(error||data?.error){console.warn("Lernzeit konnte nicht gestartet werden:",data?.error||error?.message);return null}
- activitySessionId=data.sessionId;
- activityHeartbeat=setInterval(async()=>{
-  if(!activitySessionId||document.visibilityState!=="visible"||Date.now()-activityLastInteraction>90000)return;
-  const {error:pingError}=await client.functions.invoke("learning-activity",{body:{action:"ping",sessionId:activitySessionId}});
-  if(pingError)console.warn("Lernzeit-Heartbeat fehlgeschlagen:",pingError.message);
- },30000);
- return activitySessionId;
-}
-async function stopTrackedActivity(clearContext=false){
- if(clearContext)activityContext=null;
+function rememberActivityIds(){if(accessToken)sessionStorage.setItem("avanzaSimulationActivity:"+accessToken,JSON.stringify(activityIds))}
+function loadActivityIds(token){try{return JSON.parse(sessionStorage.getItem("avanzaSimulationActivity:"+token)||"{}")||{}}catch{return {}}}
+function queueActivity(fn){const run=activityQueue.then(fn,fn);activityQueue=run.catch(e=>console.warn("Lernzeit:",e));return run}
+async function stopActivityNow(active){
  const id=activitySessionId;activitySessionId=null;
  if(activityHeartbeat){clearInterval(activityHeartbeat);activityHeartbeat=null}
- if(id){const client=getActivityClient();if(client)await client.functions.invoke("learning-activity",{body:{action:"end",sessionId:id,active:document.visibilityState==="visible"&&Date.now()-activityLastInteraction<=90000}})}
+ if(id){const client=getActivityClient();if(client)await client.functions.invoke("learning-activity",{body:{action:"end",sessionId:id,active}})}
 }
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")void stopTrackedActivity();else if(activityContext){noteActivity();void startTrackedActivity()}});
+function startTrackedActivity(part=activePart){
+ activityContext={activityType:part};
+ return queueActivity(async()=>{
+  if(activitySessionId)await stopActivityNow(Date.now()-activityLastInteraction<=90000);
+  if(!activityContext||document.visibilityState!=="visible"||$("testArea").classList.contains("hidden")||part!==activePart)return;
+  const client=getActivityClient();if(!client)return;
+  const {data:session}=await client.auth.getSession();if(!session?.session)return;
+  if(!activityContext||part!==activePart||$("testArea").classList.contains("hidden"))return;
+  const groupKey=part==="vocab"?("Kombinierter Vokabeltest · "+[...(lastConfig?.unitKeys||[]),...(lastConfig?.folderIds||[]).map(id=>"Ordner "+id)].join(", ")).slice(0,120):(lastConfig?.topicIds||[]).join(",").slice(0,120);
+  const {data,error}=await client.functions.invoke("learning-activity",{body:{action:"start",activityType:part,mode:"test",groupKey}});
+  if(error||data?.error||!data?.sessionId){console.warn("Lernzeit konnte nicht gestartet werden",error||data?.error);return}
+  activitySessionId=data.sessionId;if(!activityIds[part])activityIds[part]=data.sessionId;rememberActivityIds();
+  if(!activityContext||part!==activePart||$("testArea").classList.contains("hidden")||document.visibilityState!=="visible"){await stopActivityNow(false);return}
+  activityHeartbeat=setInterval(()=>{if(!activitySessionId||document.visibilityState!=="visible"||Date.now()-activityLastInteraction>90000)return;const id=activitySessionId;void queueActivity(async()=>{if(id===activitySessionId)await client.functions.invoke("learning-activity",{body:{action:"ping",sessionId:id}})})},30000);
+ });
+}
+function stopTrackedActivity(clearContext=false){
+ if(clearContext)activityContext=null;
+ const active=Date.now()-activityLastInteraction<=90000;
+ return queueActivity(()=>stopActivityNow(active));
+}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")void stopTrackedActivity();else if(activityContext){noteActivity();void startTrackedActivity(activePart)}});
 window.addEventListener("pagehide",()=>{void stopTrackedActivity()});
 function showMsg(el,msg,type="info"){el.textContent=msg;el.className="msg show "+type}
 function hideMsg(el){el.textContent="";el.className="msg"}
 function esc(s){return String(s??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[ch]))}
 function api(body){return fetch(SUPABASE_URL+"/functions/v1/grammar-practice-test",{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY,"Authorization":"Bearer "+SUPABASE_KEY},body:JSON.stringify(body)}).then(async r=>{const d=await r.json().catch(()=>({}));if(!r.ok||d.error)throw new Error(d.error||"Die Anfrage konnte nicht verarbeitet werden.");return d})}
+function vocabApi(body){return fetch(SUPABASE_URL+"/functions/v1/practice-test",{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY,"Authorization":"Bearer "+SUPABASE_KEY},body:JSON.stringify(body)}).then(async r=>{const d=await r.json();if(!r.ok||d.error)throw new Error(d.error||"Vokabelbereiche konnten nicht geladen werden.");return d})}
+  function renderVocabCatalog(units){
+    const vocabCatalog=units||[];
+    const root=$("unitsBox");
+    root.innerHTML="";
+    const courses=new Map();
+    for(const unit of vocabCatalog){
+      const key=unit.courseKey||"EF";
+      if(!courses.has(key))courses.set(key,[]);
+      courses.get(key).push(unit);
+    }
+    const courseOrder=["EF","Q1","Q2",...courses.keys()].filter((key,index,all)=>courses.has(key)&&all.indexOf(key)===index);
+
+    for(const courseKey of courseOrder){
+      const courseUnits=courses.get(courseKey)||[];
+      const course=document.createElement("section");
+      course.className="unit-group phase-course";
+      course.dataset.courseKey=courseKey;
+
+      if(courseKey==="EF"){
+        const total=courseUnits.reduce((n,u)=>n+(u.count||0),0);
+        course.innerHTML='<div class="unit-head"><label class="unit-label"><input class="course-master" type="checkbox"><span class="unit-title-wrap"><strong>EF</strong><span class="count">'+total+' Vokabeln · '+courseUnits.length+' Unidades</span></span></label><button class="toggle course-toggle" type="button" aria-expanded="false" aria-label="EF-Unidades anzeigen">Unidades anzeigen ▾</button></div><div class="children course-content hidden"></div>';
+        const holder=course.querySelector(".course-content");
+        for(const unit of courseUnits){
+          holder.appendChild(buildUnitGroup(unit));
+        }
+        const courseMaster=course.querySelector(".course-master");
+        const unitMasters=[...holder.querySelectorAll(".unit-master")];
+        courseMaster.addEventListener("change",()=>{
+          unitMasters.forEach(master=>{master.checked=courseMaster.checked;master.indeterminate=false;master.dispatchEvent(new Event("change"))});
+          courseMaster.indeterminate=false;
+        });
+        holder.addEventListener("change",()=>{
+          const checked=unitMasters.filter(master=>master.checked&&!master.indeterminate).length;
+          const partial=unitMasters.some(master=>master.checked||master.indeterminate);
+          courseMaster.checked=unitMasters.length>0&&checked===unitMasters.length;
+          courseMaster.indeterminate=partial&&!courseMaster.checked;
+        });
+        course.querySelector(".course-toggle").addEventListener("click",e=>{
+          const hidden=holder.classList.toggle("hidden");
+          e.currentTarget.textContent=hidden?"Unidades anzeigen ▾":"Unidades ausblenden ▴";
+          e.currentTarget.setAttribute("aria-expanded",String(!hidden));
+          e.currentTarget.setAttribute("aria-label",hidden?"EF-Unidades anzeigen":"EF-Unidades ausblenden");
+        });
+      }else{
+        const unit=courseUnits[0];
+        if(!unit)continue;
+        const quarterCount=new Set((unit.folders||[]).map(f=>f.quarterOrder)).size;
+        course.classList.add("unit-group","phase-course");
+        course.dataset.unitKey=unit.unitKey;
+        course.innerHTML='<div class="unit-head"><label class="unit-label"><input class="unit-master" type="checkbox" value="'+esc(unit.unitKey)+'"><span class="unit-title-wrap"><strong>'+esc(courseKey)+'</strong><span class="count">'+(unit.count||0)+' Vokabeln · '+quarterCount+' Quartale</span></span></label><button class="toggle" type="button">Quartale anzeigen ▾</button></div><div class="children hidden"></div>';
+        const master=course.querySelector(".unit-master");
+        const children=course.querySelector(".children");
+        const quarters=new Map();
+        (unit.folders||[]).forEach(folder=>{
+          const order=Number(folder.quarterOrder)||0;
+          if(!quarters.has(order))quarters.set(order,[]);
+          quarters.get(order).push(folder);
+        });
+        for(const [order,folders] of [...quarters.entries()].sort((a,b)=>a[0]-b[0])){
+          const quarter=document.createElement("section");
+          quarter.className="quarter-block";
+          const total=folders.reduce((n,f)=>n+(f.count||0),0);
+          quarter.innerHTML='<div class="quarter-head"><label class="quarter-label"><input class="quarter-master" type="checkbox"><span><strong>'+courseKey+'.'+order+'</strong><span class="quarter-title">'+esc(folders[0]?.quarterTitle||"")+' · '+total+' Vokabeln</span></span></label><button class="quarter-toggle" type="button">Lernordner anzeigen ▾</button></div><div class="quarter-children hidden"></div>';
+          const quarterChildren=quarter.querySelector(".quarter-children");
+          folders.sort((a,b)=>a.sortOrder-b.sortOrder).forEach(folder=>{
+            const label=document.createElement("label");
+            label.className="folder-row";
+            label.innerHTML='<input class="folder-check" type="checkbox" value="'+Number(folder.id)+'"><span>'+esc(folder.title)+' <span class="count">('+Number(folder.count||0)+')</span></span>';
+            quarterChildren.appendChild(label);
+          });
+          const qmaster=quarter.querySelector(".quarter-master");
+          qmaster.addEventListener("change",()=>{
+            quarterChildren.querySelectorAll(".folder-check").forEach(box=>box.checked=qmaster.checked);
+            updatePhaseMaster();
+          });
+          quarterChildren.addEventListener("change",()=>updatePhaseMaster());
+          quarter.querySelector(".quarter-toggle").addEventListener("click",e=>{
+            const hidden=quarterChildren.classList.toggle("hidden");
+            e.currentTarget.textContent=hidden?"Lernordner anzeigen ▾":"Lernordner ausblenden ▴";
+          });
+          children.appendChild(quarter);
+        }
+
+        function updatePhaseMaster(){
+          const boxes=[...children.querySelectorAll(".folder-check")];
+          const checked=boxes.filter(box=>box.checked).length;
+          master.checked=boxes.length>0&&checked===boxes.length;
+          master.indeterminate=checked>0&&checked<boxes.length;
+          for(const block of children.querySelectorAll(".quarter-block")){
+            const qboxes=[...block.querySelectorAll(".folder-check")],n=qboxes.filter(box=>box.checked).length;
+            const qm=block.querySelector(".quarter-master");
+            qm.checked=qboxes.length>0&&n===qboxes.length;
+            qm.indeterminate=n>0&&n<qboxes.length;
+          }
+        }
+        master.addEventListener("change",()=>{
+          children.querySelectorAll(".folder-check").forEach(box=>box.checked=master.checked);
+          children.querySelectorAll(".quarter-master").forEach(box=>{box.checked=master.checked;box.indeterminate=false});
+          master.indeterminate=false;
+        });
+        course.querySelector(".toggle").addEventListener("click",e=>{
+          const hidden=children.classList.toggle("hidden");
+          e.currentTarget.textContent=hidden?"Quartale anzeigen ▾":"Quartale ausblenden ▴";
+        });
+      }
+      root.appendChild(course);
+    }
+    function buildUnitGroup(unit){
+      const group=document.createElement("div");
+      group.className="unit-group";
+      group.dataset.unitKey=unit.unitKey;
+      group.innerHTML='<div class="unit-head"><label class="unit-label"><input class="unit-master" type="checkbox" value="'+esc(unit.unitKey)+'"><span class="unit-title-wrap"><span>'+esc(unit.title)+' </span><span class="count">'+Number(unit.count||0)+' Vokabeln</span></span></label><button class="toggle" type="button">Unterordner anzeigen ▾</button></div><div class="children hidden"></div>';
+      const master=group.querySelector(".unit-master");
+      const children=group.querySelector(".children");
+      for(const folder of unit.folders||[]){
+        const label=document.createElement("label");
+        label.className="folder-row";
+        label.innerHTML='<input class="folder-check" type="checkbox" value="'+Number(folder.id)+'"><span>'+esc(folder.title)+' <span class="count">('+Number(folder.count||0)+')</span></span>';
+        children.appendChild(label);
+      }
+      const updateMaster=()=>{
+        const boxes=[...children.querySelectorAll(".folder-check")];
+        const n=boxes.filter(box=>box.checked).length;
+        master.checked=boxes.length>0&&n===boxes.length;
+        master.indeterminate=n>0&&n<boxes.length;
+      };
+      master.addEventListener("change",()=>{
+        children.querySelectorAll(".folder-check").forEach(box=>box.checked=master.checked);
+        master.indeterminate=false;
+      });
+      children.addEventListener("change",updateMaster);
+      group.querySelector(".toggle").addEventListener("click",e=>{
+        const hidden=children.classList.toggle("hidden");
+        e.currentTarget.textContent=hidden?"Unterordner anzeigen ▾":"Unterordner ausblenden ▴";
+      });
+      return group;
+    }
+  }
+
+
+function collectVocabSelection(){
+ const unitKeys=[],folderIds=[];
+ $("unitsBox").querySelectorAll(".unit-group[data-unit-key]").forEach(group=>{
+  const master=group.querySelector(".unit-master");
+  if(master?.checked&&!master.indeterminate)unitKeys.push(master.value);
+  else group.querySelectorAll(".folder-check:checked").forEach(box=>folderIds.push(Number(box.value)));
+ });
+ return {unitKeys:[...new Set(unitKeys)],folderIds:[...new Set(folderIds)]};
+}
 function tenseLabel(m){
  const x={present:"Presente",gerund:"Gerundio",perfect:"Pretérito perfecto",indef:"Pretérito indefinido",imperfect:"Pretérito imperfecto",pluperfect:"Pluscuamperfecto",subjPresent:"Subjuntivo presente",subjImperfect:"Subjuntivo imperfecto",subjPerfect:"Subjuntivo perfecto",subjPluperfect:"Subjuntivo pluscuamperfecto",impTu:"Imperativo",impVos:"Imperativo",impUsted:"Imperativo",impNeg:"Imperativo",future:"Futuro simple",futurePerfect:"Futuro perfecto",conditional:"Condicional simple",conditionalPerfect:"Condicional compuesto"};
  return x[m?.mode]||m?.topicGroup||"";
@@ -217,21 +389,31 @@ function makePlan(config){
 }
 function currentAnswers(){return [...document.querySelectorAll(".question")].map(q=>({questionId:q.dataset.qid,translation:q.querySelector(".translation-input").value,forms:[...q.querySelectorAll(".form-input")].map(x=>x.value)}))}
 function updateAnswered(){let n=0;document.querySelectorAll(".question input").forEach(x=>{if(x.value.trim())n++});$("answered").textContent=n}
+function setActivePart(part,track=true){
+ activePart=part;lastFocusedInput=null;
+ for(const node of $("questions").querySelectorAll(".sim-question-section"))node.classList.toggle("hidden",node.dataset.part!==part);
+ $("partVocab").setAttribute("aria-pressed",String(part==="vocab"));$("partGrammar").setAttribute("aria-pressed",String(part==="grammar"));
+ $("partHelp").textContent=part==="vocab"?"Übersetze die deutschen Vokabeln ins Spanische.":"Trage die deutsche Bedeutung und anschließend die verlangten Verbformen ein.";
+ if(track){noteActivity();void startTrackedActivity(part);window.scrollTo({top:0,behavior:"instant"})}
+}
 function renderQuestions(saved=[]){
  const map=new Map((saved||[]).map(a=>{let p={translation:"",forms:[]};try{p=JSON.parse(a.response_text||"{}")}catch{}return [String(a.question_id),p]}));$("questions").innerHTML="";
- for(const q of questions){const m=q.question_meta||{},p=map.get(String(q.id))||{translation:"",forms:[]},div=document.createElement("div");div.className="question";div.dataset.qid=q.id;
-  div.innerHTML='<div class="qhead"><div><div class="tense">'+esc(tenseLabel(m))+'</div><div class="prompt">'+q.position+'. '+esc(q.source_snapshot)+'</div></div></div>'+
-   '<div class="translation"><div class="input-row"><strong>Deutsche Bedeutung</strong><input class="translation-input" type="text" autocomplete="off" spellcheck="false" value="'+esc(p.translation||"")+'"></div></div>'+
+ const containers={};
+ for(const part of COMBINED_MODE?["vocab","grammar"]:["grammar"]){const node=document.createElement("section");node.className="sim-question-section";node.dataset.part=part;if(COMBINED_MODE){const h=document.createElement("h3");h.textContent=part==="vocab"?"Teil 1 – Vokabeln":"Teil 2 – Grammatik";node.appendChild(h)}$("questions").appendChild(node);containers[part]=node;}
+ for(const q of questions){const m=q.question_meta||{},p=map.get(String(q.id))||{translation:"",forms:[]},div=document.createElement("div");div.className="question";div.dataset.qid=q.id;const isVocab=m.kind==="vocab"; 
+  div.innerHTML='<div class="qhead"><div><div class="tense">'+esc(isVocab?"Vokabeln":tenseLabel(m))+'</div><div class="prompt">'+q.position+'. '+esc(q.source_snapshot)+'</div></div></div>'+
+   '<div class="translation"><div class="input-row"><strong>'+(isVocab?"Spanische Übersetzung":"Deutsche Bedeutung")+'</strong><input class="translation-input" type="text" autocomplete="off" spellcheck="false" value="'+esc(p.translation||"")+'"></div></div>'+
    (m.labels||[]).map((lab,i)=>'<div class="input-row"><strong>'+esc(lab)+'</strong><input class="form-input" type="text" autocomplete="off" spellcheck="false" value="'+esc(p.forms?.[i]||"")+'"></div>').join("");
-  $("questions").appendChild(div);
+  containers[isVocab?"vocab":"grammar"]?.appendChild(div);
  }
- document.querySelectorAll(".question input").forEach(inp=>{inp.addEventListener("focus",()=>lastFocusedInput=inp);inp.addEventListener("input",()=>{updateAnswered();$("saveState").textContent="Änderung noch nicht gespeichert …";clearTimeout(saveHandle);saveHandle=setTimeout(()=>save(false),900)})});updateAnswered();
+ document.querySelectorAll(".question input").forEach(inp=>{inp.addEventListener("focus",()=>lastFocusedInput=inp);inp.addEventListener("input",()=>{updateAnswered();$("saveState").textContent="Änderung noch nicht gespeichert …";clearTimeout(saveHandle);saveHandle=setTimeout(()=>save(false),900)})});updateAnswered();if(COMBINED_MODE)setActivePart(activePart,false);
 }
 function stopTimer(){if(timerHandle)clearInterval(timerHandle);timerHandle=null}
 function startTimer(){stopTimer();const tick=()=>{const ms=Math.max(0,new Date(deadlineAt).getTime()-Date.now()),sec=Math.ceil(ms/1000),min=Math.floor(sec/60),s=sec%60;$("timer").textContent=String(min).padStart(2,"0")+":"+String(s).padStart(2,"0");$("timer").classList.toggle("danger",sec<=60);if(ms<=0){stopTimer();submit(true)}};tick();timerHandle=setInterval(tick,1000)}
-function begin(data){accessToken=data.accessToken;deadlineAt=data.deadlineAt;questions=data.questions||[];$("exerciseTimes").textContent=selectedTenseNames(questions).join(" · ");sessionStorage.setItem(storageKey,accessToken);$("setupCard").classList.add("hidden");$("doneCard").classList.add("hidden");$("testArea").classList.remove("hidden");renderQuestions(data.savedAnswers||[]);$("saveState").textContent="Test gestartet";startTimer();void startTrackedActivity();window.scrollTo({top:0,behavior:"instant"})}
+function begin(data){accessToken=data.accessToken;deadlineAt=data.deadlineAt;questions=data.questions||[];activityIds=loadActivityIds(accessToken);shownResultToken="";activePart=COMBINED_MODE?"vocab":"grammar";lastConfig=lastConfig||{...data.config,questionCount:data.config?.grammarCount||data.config?.questionCount,fixed:[]};$("exerciseTimes").textContent=COMBINED_MODE?"Kombinierte Testsimulation":selectedTenseNames(questions).join(" · ");sessionStorage.setItem(storageKey,accessToken);$("setupCard").classList.add("hidden");$("doneCard").classList.add("hidden");$("testArea").classList.remove("hidden");renderQuestions(data.savedAnswers||[]);$("saveState").textContent="Test gestartet";startTimer();void startTrackedActivity();window.scrollTo({top:0,behavior:"instant"})}
 async function startPractice(configOverride=null){
- hideMsg($("setupMsg"));const sel=collectConfig(),config=configOverride||{topicIds:sel.topicIds,fixed:sel.fixed,questionCount:Number($("questionCount").value),durationMinutes:Number($("durationMinutes").value)};
+ hideMsg($("setupMsg"));const sel=collectConfig(),config=configOverride||{topicIds:sel.topicIds,fixed:sel.fixed,questionCount:Number($("questionCount").value),durationMinutes:Number($("durationMinutes").value),...(COMBINED_MODE?{...collectVocabSelection(),vocabCount:Number($("vocabCount").value)}:{})};
+ if(COMBINED_MODE&&(!vocabLoaded||!(config.unitKeys?.length||config.folderIds?.length)||!Number.isInteger(config.vocabCount)||config.vocabCount<1||config.vocabCount+config.questionCount>500)){showSetup();showMsg($("setupMsg"),"Wähle mindestens einen Vokabelbereich und eine gültige Vokabelanzahl (insgesamt höchstens 500 Aufgaben).","err");return}
  if(!config.topicIds.length){showMsg($("setupMsg"),"Bitte mindestens einen Grammatikbereich auswählen.","err");return}
  if(!Number.isInteger(config.questionCount)||config.questionCount<1||config.questionCount>100){showMsg($("setupMsg"),"Bitte eine Anzahl zwischen 1 und 100 eingeben.","err");return}
  if(!Number.isInteger(config.durationMinutes)||config.durationMinutes<1||config.durationMinutes>300){showMsg($("setupMsg"),"Bitte eine Zeit zwischen 1 und 300 Minuten eingeben.","err");return}
@@ -239,56 +421,54 @@ async function startPractice(configOverride=null){
  if((config.fixed||[]).length>config.questionCount||(config.fixed||[]).length+missing>config.questionCount){showMsg($("setupMsg"),"Die Anzahl der Aufgaben ist für deine Auswahl zu klein.","err");return}
  const plan=makePlan(config);if(plan.length<config.questionCount){showMsg($("setupMsg"),"Für diese Auswahl stehen nur "+plan.length+" unterschiedliche Verb-Aufgaben zur Verfügung.","err");return}
  $("startBtn").disabled=true;$("startBtn").textContent="Test wird erstellt …";
- try{const data=await api({action:"start",topicIds:config.topicIds,durationMinutes:config.durationMinutes,plan});lastConfig=config;begin(data)}
- catch(e){showMsg($("setupMsg"),e.message,"err")}
+ try{const data=await api({action:"start",topicIds:config.topicIds,durationMinutes:config.durationMinutes,plan,...(COMBINED_MODE?{practiceType:"combined",unitKeys:config.unitKeys,folderIds:config.folderIds,vocabCount:config.vocabCount}:{})});lastConfig=config;begin(data)}
+ catch(e){showSetup();showMsg($("setupMsg"),e.message,"err")}
  finally{$("startBtn").disabled=false;$("startBtn").textContent="Testsimulation starten"}
 }
 async function save(showError=true){if(!accessToken||submitting)return;try{$("saveState").textContent="Speichern …";const d=await api({action:"save",accessToken,answers:currentAnswers()});if(d.submitted&&d.result){showResult(d.result);return}$("saveState").textContent="Gespeichert"}catch(e){$("saveState").textContent="Speichern fehlgeschlagen";if(showError)showMsg($("testMsg"),e.message,"err")}}
 async function submit(auto=false){if(submitting||!accessToken)return;if(!auto){const empty=[...document.querySelectorAll(".question input")].filter(x=>!x.value.trim()).length;if(empty&&!confirm("Es sind noch "+empty+" Felder leer. Trotzdem endgültig abgeben?"))return}submitting=true;$("submitBtn").disabled=true;$("submitBtn").textContent="Wird ausgewertet …";try{const d=await api({action:"submit",accessToken,answers:currentAnswers()});if(d.result)showResult(d.result)}catch(e){showMsg($("testMsg"),e.message,"err")}finally{submitting=false;$("submitBtn").disabled=false;$("submitBtn").textContent="Test endgültig abgeben"}}
-async function saveGrammarTestResults(result,sessionId){
- const resultToken=result.accessToken||accessToken;
- const savedKey="avanzaGrammarTestRecorded:"+resultToken;
- if(!sessionId||sessionStorage.getItem(savedKey)==="saved")return;
- const results=[];
- for(const question of result.corrections||[]){
-  const groupKey=String(question.topicTitle||question.topicGroup||"Grammatiktest").slice(0,120);
-  const prefix=String(question.position||"")+". "+String(question.sourceText||"");
-  results.push({
-   itemType:"grammar",groupKey,
-   itemLabel:(prefix+" – Deutsche Bedeutung").slice(0,300),
-   correct:Number(question.translationPoint)>=1
-  });
-  (question.labels||[]).forEach((label,index)=>{
-   results.push({
-    itemType:"grammar",groupKey,
-    itemLabel:(prefix+" – "+String(label||("Form "+(index+1)))).slice(0,300),
-    correct:Number(question.formPoints?.[index])>=1
-   });
-  });
+async function saveSimulationTestResults(result,ids){
+ const token=result.accessToken||accessToken,savedKey="avanzaSimulationRecorded:"+token;
+ if(sessionStorage.getItem(savedKey)==="saved"||(!COMBINED_MODE&&sessionStorage.getItem("avanzaGrammarTestRecorded:"+token)==="saved"))return true;
+ const client=getActivityClient();if(!client)return false;
+ const {data:session}=await client.auth.getSession();if(!session?.session)return false;
+ const groups={vocab:[],grammar:[]};
+ for(const q of result.corrections||[]){
+  const part=q.questionKind==="vocab"?"vocab":"grammar",prefix=String(q.position||"")+". "+String(q.sourceText||"");
+  const groupKey=part==="vocab"?("Kombinierter Vokabeltest · "+[...(result.config?.unitKeys||[]),...(result.config?.folderIds||[]).map(id=>"Ordner "+id)].join(", ")).slice(0,120):String(q.topicTitle||q.topicGroup||"Grammatiktest").slice(0,120);
+  groups[part].push({itemType:part,groupKey,itemLabel:(prefix+(part==="grammar"?" – Deutsche Bedeutung":"")).slice(0,300),correct:Number(q.translationPoint)>=1});
+  if(part==="grammar")(q.labels||[]).forEach((label,index)=>groups.grammar.push({itemType:"grammar",groupKey,itemLabel:(prefix+" – "+String(label||("Form "+(index+1)))).slice(0,300),correct:Number(q.formPoints?.[index])>=1}));
  }
- const cleanResults=results.filter(item=>item.itemLabel.trim());
- if(!cleanResults.length)return;
- const client=getActivityClient();
- if(!client)throw new Error("Das Schülerkonto ist nicht erreichbar.");
- const {data,error}=await client.functions.invoke("student-progress",{body:{action:"record_results",sessionId,results:cleanResults}});
- if(error||data?.error)throw new Error(data?.error||error?.message||"Grammatikergebnisse konnten nicht gespeichert werden.");
- sessionStorage.setItem(savedKey,"saved");
+ for(const part of ["vocab","grammar"]){
+  const results=groups[part];if(!results.length)continue;
+  let id=ids[part];if(!id){
+    const {data,error}=await client.functions.invoke("learning-activity",{body:{action:"start",activityType:part,mode:"test",groupKey:"Testsimulation – Ergebnis"}});
+    if(error||!data?.sessionId)throw new Error("Testergebnisse konnten keiner Lerneinheit zugeordnet werden.");
+    id=data.sessionId;ids[part]=id;activityIds[part]=id;rememberActivityIds();
+    await client.functions.invoke("learning-activity",{body:{action:"end",sessionId:id,active:false}});
+  }
+  const {data,error}=await client.functions.invoke("student-progress",{body:{action:"record_results",sessionId:id,results}});
+  if(error||data?.error)throw new Error(data?.error||error?.message||"Testergebnisse konnten nicht gespeichert werden.");
+ }
+ sessionStorage.setItem(savedKey,"saved");return true;
 }
 function showResult(r){
- const resultActivitySessionId=activitySessionId;
- void stopTrackedActivity(true);
+ const token=r.accessToken||accessToken;if(shownResultToken===token)return;shownResultToken=token;
+ const stopped=stopTrackedActivity(true);
  stopTimer();$("testArea").classList.add("hidden");$("setupCard").classList.add("hidden");$("doneCard").classList.remove("hidden");sessionStorage.removeItem(storageKey);
- const s=r.summary||{};$("donePoints").textContent=(s.rawPoints??0)+" / "+(s.maxPoints??0);$("donePercent").textContent=Number(s.percent||0).toFixed(1)+" %";$("doneGrade").textContent=s.gradeText||"—";$("doneOP").textContent=s.upperSchoolPoints??"—";
+ const s=r.summary||{};lastConfig=lastConfig||{...r.config,questionCount:r.config?.grammarCount||r.config?.questionCount,fixed:[]};$("donePoints").textContent=(s.rawPoints??0)+" / "+(s.maxPoints??0);$("donePercent").textContent=Number(s.percent||0).toFixed(1)+" %";$("doneGrade").textContent=s.gradeText||"—";$("doneOP").textContent=s.upperSchoolPoints??"—";
+ if(s.gradeBreakdown){const root=$("gradeBreakdown");root.classList.remove("hidden");root.innerHTML=[["Vokabeln",s.gradeBreakdown.vocabulary],["Grammatik",s.gradeBreakdown.grammar]].map(([label,p])=>'<div><span class="tiny">'+label+'</span><strong>Note '+esc(p.grade)+' · '+esc(p.upperSchoolPoints)+' OP</strong><span>'+esc(p.points)+' / '+esc(p.maxPoints)+' P. · '+Number(p.percent).toFixed(1)+' %</span></div>').join("")+'<div style="grid-column:1/-1" class="tiny">Gesamtnote: Mittelwert der Oberstufenpunkte beider Teile (je 50 %).</div>';}
  const resultToken=r.accessToken||accessToken;$("printLink").href="grammatik-uebung-korrektur.html#token="+encodeURIComponent(resultToken);
- const bad=[];for(const x of (r.corrections||[])){if(Number(x.translationPoint)<1)bad.push({title:x.position+". "+x.sourceText+" – Deutsche Bedeutung",own:x.translation,expected:x.expectedTranslation,p:Number(x.translationPoint)});(x.labels||[]).forEach((lab,i)=>{if(Number(x.formPoints?.[i])<1)bad.push({title:x.position+". "+x.sourceText+" – "+lab,own:x.forms?.[i],expected:x.expectedForms?.[i],p:Number(x.formPoints?.[i])})})}
+ const bad=[];for(const x of (r.corrections||[])){if(Number(x.translationPoint)<1)bad.push({title:x.position+". "+x.sourceText+(x.questionKind==="vocab"?" – Spanische Übersetzung":" – Deutsche Bedeutung"),own:x.translation,expected:x.expectedTranslation,p:Number(x.translationPoint)});(x.labels||[]).forEach((lab,i)=>{if(Number(x.formPoints?.[i])<1)bad.push({title:x.position+". "+x.sourceText+" – "+lab,own:x.forms?.[i],expected:x.expectedForms?.[i],p:Number(x.formPoints?.[i])})})}
  $("mistakes").innerHTML="";if(!bad.length)$("mistakes").innerHTML='<div class="msg show ok">Alles richtig – du hast in dieser Simulation keinen Fehler gemacht.</div>';else for(const x of bad){const d=document.createElement("div");d.className="mistake"+(x.p===.5?" almost":"");d.innerHTML='<div class="mistake-head"><div class="mistake-title">'+esc(x.title)+'</div><strong class="'+(x.p===.5?"half":"wrong")+'">'+(x.p===.5?"0,5 Punkte":"0 Punkte")+'</strong></div><div class="answer-line">Deine Antwort: <span class="wrong">'+esc(x.own||"—")+'</span></div><div class="answer-line">Richtige Lösung: <span class="right">'+esc(x.expected||"—")+'</span></div>';$("mistakes").appendChild(d)}
  const saveStatus=document.createElement("p");saveStatus.className="msg show info";saveStatus.textContent="Testergebnis wird im Lernfortschritt gespeichert.";$("mistakes").appendChild(saveStatus);
- void saveGrammarTestResults(r,resultActivitySessionId).then(()=>{saveStatus.textContent="Testergebnis wurde im Lernfortschritt gespeichert."}).catch(error=>{console.warn("Grammatikergebnis konnte nicht im Lernfortschritt gespeichert werden:",error);saveStatus.textContent="Testergebnis konnte nicht gespeichert werden."});
+ void stopped.then(()=>saveSimulationTestResults(r,{...activityIds})).then(saved=>{saveStatus.textContent=saved?"Testergebnis wurde im Lernfortschritt gespeichert.":"Melde dich für die Speicherung im Lernfortschritt mit deinem Schülerkonto an."}).catch(error=>{console.warn("Grammatikergebnis konnte nicht im Lernfortschritt gespeichert werden:",error);saveStatus.textContent="Testergebnis konnte nicht gespeichert werden."});
  window.scrollTo({top:0,behavior:"instant"});
 }
-function showSetup(){stopTimer();accessToken="";questions=[];$("testArea").classList.add("hidden");$("doneCard").classList.add("hidden");$("setupCard").classList.remove("hidden");window.scrollTo({top:0,behavior:"instant"})}
-async function resume(t){try{const d=await api({action:"session",accessToken:t});accessToken=t;if(d.submitted&&d.result)showResult(d.result);else begin(d)}catch{sessionStorage.removeItem(storageKey);showSetup()}}
+function showSetup(){stopTimer();clearTimeout(saveHandle);accessToken="";questions=[];$("testArea").classList.add("hidden");$("doneCard").classList.add("hidden");$("setupCard").classList.remove("hidden");window.scrollTo({top:0,behavior:"instant"})}
+async function resume(t){try{const d=await api({action:"session",accessToken:t});accessToken=t;activityIds=loadActivityIds(t);const cfg=d.result?.config||d.config;if(cfg)lastConfig={...cfg,questionCount:cfg.grammarCount||cfg.questionCount,fixed:[]};if(d.submitted&&d.result)showResult(d.result);else begin(d)}catch{sessionStorage.removeItem(storageKey);showSetup()}}
 $("chars").addEventListener("click",e=>{if(e.target.tagName!=="BUTTON"||!lastFocusedInput)return;const ch=e.target.textContent,start=lastFocusedInput.selectionStart??lastFocusedInput.value.length,end=lastFocusedInput.selectionEnd??start;lastFocusedInput.setRangeText(ch,start,end,"end");lastFocusedInput.focus();lastFocusedInput.dispatchEvent(new Event("input",{bubbles:true}))});
+$("partVocab").addEventListener("click",()=>{if(activePart!=="vocab")setActivePart("vocab")});$("partGrammar").addEventListener("click",()=>{if(activePart!=="grammar")setActivePart("grammar")});
 $("questionCount").addEventListener("input",updateSummary);$("startBtn").addEventListener("click",()=>startPractice());$("submitBtn").addEventListener("click",()=>submit(false));
 $("repeatBtn").addEventListener("click",async()=>{if(!lastConfig)return;$("repeatBtn").disabled=true;try{await startPractice(lastConfig)}finally{$("repeatBtn").disabled=false}});
 $("runningBackBtn").addEventListener("click",()=>{
@@ -297,8 +477,8 @@ $("runningBackBtn").addEventListener("click",()=>{
  void stopTrackedActivity(true);
  showSetup();
 });
-$("newSelectionBtn").addEventListener("click",showSetup);$("backBtn").addEventListener("click",()=>location.href=(new URLSearchParams(location.search).get("personalisiert")==="1"?"uebung.html?personalisiert=1":"uebung.html")+"#grammatik");
-(async()=>{try{const res=await fetch(new URL("grammatik-themen.json",location.href),{cache:"no-store"});if(!res.ok)throw new Error();const data=await res.json();catalog=Array.isArray(data.topics)?data.topics:[];renderCatalog();const old=sessionStorage.getItem(storageKey);if(old)await resume(old)}catch{showMsg($("setupMsg"),"Die Grammatikbereiche konnten nicht geladen werden.","err");$("startBtn").disabled=true}})();
+$("newSelectionBtn").addEventListener("click",showSetup);$("backBtn").addEventListener("click",()=>location.href=(new URLSearchParams(location.search).get("personalisiert")==="1"?"uebung.html?personalisiert=1":"uebung.html")+"#simulation");
+(async()=>{try{const res=await fetch(new URL("grammatik-themen.json",location.href),{cache:"no-store"});if(!res.ok)throw new Error();const data=await res.json();catalog=Array.isArray(data.topics)?data.topics:[];renderCatalog();if(COMBINED_MODE){const voc=await vocabApi({action:"catalog"});renderVocabCatalog(voc.units||[]);vocabLoaded=true;}const old=sessionStorage.getItem(storageKey);if(old)await resume(old)}catch{showMsg($("setupMsg"),"Die ausgewählten Lernbereiche konnten nicht geladen werden.","err");$("startBtn").disabled=true}})();
 </script>
 <script src="./student-progress-widget.js"></script>
 </body></html>
