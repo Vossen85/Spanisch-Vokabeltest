@@ -208,3 +208,23 @@
 /* Toys sit behind the plush figures, independent of purchase/placement order. */
 #studentPet .pet-toy-basket .pet-furniture-item.pet-in-back{z-index:1}
 #studentPet .pet-toy-basket .pet-furniture-item:not(.pet-in-back){z-index:2}
+
+/* Care controls first; purchased items are draggable directly from their shop cards. */
+#studentPet .pet-actions{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+#studentPet .pet-actions button{min-width:0;padding:9px 5px}
+#studentPet .pet-actions .pet-care-icon{flex:0 0 auto}
+#studentPet .pet-actions button>span:not(.pet-wash-chevron){min-width:0;overflow-wrap:anywhere}
+#studentPet .pet-wash-chevron{font-size:.9em;flex:none;margin-left:1px}
+#studentPet .pet-wash-toggle[aria-expanded=true]{outline:2px solid #8fc2b0;outline-offset:-2px}
+#studentPet .pet-shop-use-hint{color:#5d705e;font-size:.81rem;margin:6px 0 8px;line-height:1.35}
+#studentPet .pet-shop-item.pet-owned-item{padding:0;overflow:hidden}
+#studentPet .pet-shop-item button.pet-shop-placement{display:flex;flex-direction:column;align-items:center;justify-content:space-between;width:100%;height:100%;gap:5px;margin:0;padding:9px 6px;border:0;border-radius:12px;background:#fff;color:#254d35;touch-action:none;user-select:none;cursor:grab}
+#studentPet .pet-shop-item button.pet-shop-placement img{pointer-events:none}
+#studentPet .pet-shop-item button.pet-shop-placement[aria-pressed=true]{background:#e8f4e8;box-shadow:inset 0 0 0 2px #a0c9a9}
+#studentPet .pet-shop-item button.pet-shop-placement:disabled{opacity:.7;cursor:default}
+#studentPet .pet-shop-item button.pet-shop-placement .pet-placement-label{display:block;width:100%;border-radius:8px;background:#e2f1e7;color:#235b39;padding:7px 3px;font-size:.78rem;line-height:1.25;font-weight:650;box-sizing:border-box}
+#studentPet .pet-shop-item button.pet-on-display .pet-placement-label{background:#d7e9d8;color:#3a6847}
+@media(max-width:540px){
+ #studentPet .pet-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #studentPet .pet-wash-toggle,#studentPet .pet-elephant-action{grid-column:1/-1}
+}

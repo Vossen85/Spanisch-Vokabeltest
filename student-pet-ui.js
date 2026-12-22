@@ -10,9 +10,9 @@
  function mount(root,client,{compact=false}={}){
    if(root.dataset.mounted)return;
    root.dataset.mounted="1";
-   let uid=null,data=null,loading=false,generation=0,received=Date.now(),timer=null,previewKey=null,shopCategory='Leckereien',washSelected=false,selectedItem=null,sceneIds=[],dragActive=false;
+   let uid=null,data=null,loading=false,generation=0,received=Date.now(),timer=null,previewKey=null,shopCategory='Leckereien',washSelected=false,washOpen=false,selectedItem=null,sceneIds=[],dragActive=false;
    const show=(html)=>{const first=root.hidden;root.innerHTML=html;root.hidden=false;if(first&&!compact&&location.hash==="#studentPet")requestAnimationFrame(()=>root.scrollIntoView({block:"start"}));};
-   const hide=()=>{root.hidden=true;root.replaceChildren();data=null;uid=null;previewKey=null;washSelected=false;selectedItem=null;sceneIds=[];dragActive=false;generation++};
+   const hide=()=>{root.hidden=true;root.replaceChildren();data=null;uid=null;previewKey=null;washSelected=false;washOpen=false;selectedItem=null;sceneIds=[];dragActive=false;generation++};
    function effectiveLeft(p){return p.secondsUntilLower==null?null:Math.max(0,p.secondsUntilLower-(data.paused?0:Math.floor((Date.now()-received)/1000)))}
    const statusText=p=>data.paused?"Dein Haustier macht gerade Ferien.":p.stage===0?"Dein Drache schläft tief und fest.":effectiveLeft(p)===0?"Zustand wird aktualisiert …":"Noch "+Math.ceil(effectiveLeft(p)/3600)+" Stunden bis „"+names[p.stage-1]+"“";
 
@@ -41,14 +41,6 @@
    const equipped=()=>wearablesEnabled&&canUseExtras()?sceneIds.filter(id=>wearables.has(id)&&itemAvailable(id)):[];
    const placed=()=>canUseExtras()?sceneIds.filter(id=>!wearables.has(id)&&itemAvailable(id)):[];
    function itemArt(id,cls){const i=catalogItem(id);return i?shopIcon(i,cls):"";}
-   function trayHtml(){
-     if(!data?.shop||!data.pet)return "";
-     const owned=ownedIds(),items=data.shop.catalog.filter(i=>visibleShopItem(i)&&!furnitureIds.has(i.id)&&owned.has(i.id));
-     if(!canUseExtras())return items.length?'<div class="pet-tray-note">Deine Extras liegen bereit, sobald dein Drache wieder überglücklich ist.</div>':"";
-     const label=i=>!itemAvailable(i.id)?"Erst "+furnitureTitle(requiredFurniture(i)):sceneIds.includes(i.id)?"Zurücklegen":i.category==="Leckereien"?"Auf den Tisch":"In den Korb";
-     const targetHint=()=>selectedItem?"Tippe auf "+(requiredFurniture(catalogItem(selectedItem))==="leckereientisch"?"den Tisch.":"den Korb."):items.length?"Wähle ein Extra und tippe auf den Tisch oder Korb – oder ziehe es dorthin.":"Hier sammeln sich deine Extras.";
-     return '<section class="pet-tray" aria-label="Meine Ablage"><strong>Meine Ablage</strong><p class="pet-tray-instruction" data-item-hint aria-live="polite">'+(escape(targetHint()))+'</p><div class="pet-tray-pieces">'+items.map(i=>'<button type="button" class="pet-tray-piece'+(sceneIds.includes(i.id)?" is-in-use":"")+'" data-tray-item="'+escape(i.id)+'" aria-pressed="'+(selectedItem===i.id||sceneIds.includes(i.id))+'"'+(!itemAvailable(i.id)||data.paused?' disabled':'')+'>'+shopIcon(i,"pet-tray-icon")+'<span>'+escape(i.title)+'</span><small>'+label(i)+'</small></button>').join("")+'</div></section>';
-   }
    function dragonArt(s,compactArt=false){
      const e=equipped(),isDressed=e.length>0,cls=compactArt?"pet-preview-image":"pet-dragon-img";
      return '<div class="pet-dragon-art'+(isDressed?" pet-dragon-dressed":"")+(compactArt?" pet-preview-art":"")+'" data-outfit="'+escape(e.join(","))+'" data-stage="'+s+'"><img class="'+cls+'" src="'+images[s]+'" alt="'+escape(names[s])+'er Drache">'+(isDressed?'<canvas class="pet-outfit-canvas" width="340" height="286" role="img" aria-label="Drache mit seiner ausgewählten Kleidung"></canvas>':'')+'</div>';
@@ -60,16 +52,17 @@
      const slots=table?{erdbeeren:[18,43,23],bonbons:[39,45,23],lolly:[60,45,24],cupcake:[81,43,24]}:
        {ball:[42,36,25],seifenblasen:[68,37,17],baukloetze:[23,37,26],hase:[30,31,29],axolotl:[54,31,27],erdferkel:[80,30,31]};
      const contents=placed().filter(id=>requiredFurniture(catalogItem(id))===kind&&slots[id]).map(id=>{
-       const [x,y,size]=slots[id];const behind=!table&&["ball","seifenblasen","baukloetze"].includes(id);return '<button class="pet-furniture-item'+(behind?' pet-in-back':'')+'" type="button" data-return-item="'+escape(id)+'" style="--slot-x:'+x+'%;--slot-y:'+y+'%;--slot-size:'+size+'%" title="Zurück auf die Ablage" aria-label="'+escape(catalogItem(id).title)+' zurücklegen">'+itemArt(id,"pet-furniture-icon")+'</button>';
+       const [x,y,size]=slots[id];const behind=!table&&["ball","seifenblasen","baukloetze"].includes(id);return '<button class="pet-furniture-item'+(behind?' pet-in-back':'')+'" type="button" data-return-item="'+escape(id)+'" style="--slot-x:'+x+'%;--slot-y:'+y+'%;--slot-size:'+size+'%" title="Vom Möbelstück nehmen" aria-label="'+escape(catalogItem(id).title)+' zurücklegen">'+itemArt(id,"pet-furniture-icon")+'</button>';
      }).join("");
      return '<div class="pet-furniture '+(table?'pet-snack-table':'pet-toy-basket')+'" data-furniture="'+kind+'" role="group" tabindex="0" aria-label="'+furnitureTitle(kind)+'"><img class="pet-furniture-base" src="'+file+'" alt="'+furnitureTitle(kind)+'">'+contents+(table?'':'<img aria-hidden="true" class="pet-basket-front" src="'+file+'" alt="">')+'</div>';
    }
-   function selectExtra(id){
+   function selectExtra(id,scrollToScene=false){
      if(loading||!itemAvailable(id))return;
      selectedItem=id;
-     root.querySelectorAll("[data-tray-item]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.trayItem===id||sceneIds.includes(b.dataset.trayItem))));
+     root.querySelectorAll("[data-shop-place]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.shopPlace===id||sceneIds.includes(b.dataset.shopPlace))));
      root.querySelectorAll("[data-furniture]").forEach(el=>el.classList.toggle("pet-target-ready",el.dataset.furniture===requiredFurniture(catalogItem(id))));
-     const hint=root.querySelector("[data-item-hint]");if(hint)hint.textContent="Tippe auf "+(requiredFurniture(catalogItem(id))==="leckereientisch"?"den Tisch":"den Korb")+" oder ziehe den Gegenstand dorthin.";
+     const hint=root.querySelector("[data-item-hint]");if(hint)hint.textContent="Tippe auf das Haustierbild oder ziehe das Extra dorthin.";
+     if(scrollToScene)root.querySelector(".pet-picture")?.scrollIntoView?.({behavior:"smooth",block:"center"});
    }
    function useExtra(id){
      if(loading||!itemAvailable(id)||data.paused)return;selectedItem=null;void act("place",undefined,id);
@@ -77,21 +70,26 @@
    function returnExtra(id){if(loading||!itemAvailable(id)||data.paused)return;selectedItem=null;void act("return",undefined,id);}
    function bindScene(){
      const target=root.querySelector(".pet-picture");if(!target||!canUseExtras())return;
-     root.querySelectorAll("[data-furniture]").forEach(zone=>{const matches=()=>selectedItem&&zone.dataset.furniture===requiredFurniture(catalogItem(selectedItem));if(matches())zone.classList.add("pet-target-ready");const tap=()=>{if(matches())useExtra(selectedItem);};zone.addEventListener("click",tap);zone.addEventListener("keydown",ev=>{if(ev.target===zone&&(ev.key==="Enter"||ev.key===" ")){ev.preventDefault();tap();}});});
-     root.querySelectorAll("[data-return-item]").forEach(b=>b.addEventListener("click",ev=>{ev.stopPropagation();returnExtra(b.dataset.returnItem);}));
-     root.querySelectorAll("[data-tray-item]").forEach(b=>{
-       const id=b.dataset.trayItem;let start=null,ghost=null,suppressUntil=0;
-       function cleanup(){ghost?.remove();ghost=null;start=null;dragActive=false;}
-       b.addEventListener("click",()=>{if(Date.now()<suppressUntil||loading)return;if(sceneIds.includes(id))returnExtra(id);else selectExtra(id);});
+     target.addEventListener("click",()=>{if(selectedItem)useExtra(selectedItem);});
+     root.querySelectorAll("[data-furniture]").forEach(zone=>{const matches=()=>selectedItem&&zone.dataset.furniture===requiredFurniture(catalogItem(selectedItem));if(matches())zone.classList.add("pet-target-ready");zone.addEventListener("keydown",ev=>{if(ev.target===zone&&matches()&&(ev.key==="Enter"||ev.key===" ")){ev.preventDefault();useExtra(selectedItem);}});});
+     root.querySelectorAll("[data-return-item]").forEach(b=>b.addEventListener("click",ev=>{ev.stopPropagation();if(selectedItem&&selectedItem!==b.dataset.returnItem)useExtra(selectedItem);else returnExtra(b.dataset.returnItem);}));
+   }
+   function bindShopPlacement(el){
+     if(!el)return;
+     el.querySelectorAll("[data-shop-place]").forEach(b=>{
+       const id=b.dataset.shopPlace;let start=null,ghost=null,suppressUntil=0,frame=null,lastY=0;
+       function cleanup(){ghost?.remove();ghost=null;start=null;dragActive=false;if(frame!==null){cancelAnimationFrame(frame);frame=null;}}
+       function autoScroll(){if(!ghost)return;const edge=70,h=window.innerHeight;let dy=lastY<edge?-Math.min(18,(edge-lastY)/3):lastY>h-edge?Math.min(18,(lastY-h+edge)/3):0;if(dy)window.scrollBy(0,dy);frame=requestAnimationFrame(autoScroll);}
+       b.addEventListener("click",()=>{if(Date.now()<suppressUntil||loading||!itemAvailable(id))return;if(sceneIds.includes(id))returnExtra(id);else selectExtra(id,true);});
        b.addEventListener("pointerdown",e=>{if(e.button!==0||loading||!itemAvailable(id)||sceneIds.includes(id)||b.disabled)return;start={x:e.clientX,y:e.clientY,pointer:e.pointerId};try{b.setPointerCapture(e.pointerId);}catch{}});
        b.addEventListener("pointermove",e=>{
          if(!start||e.pointerId!==start.pointer)return;
          if(!ghost&&Math.hypot(e.clientX-start.x,e.clientY-start.y)>9){
-           selectExtra(id);dragActive=true;ghost=document.createElement("div");ghost.className="pet-drag-ghost";ghost.innerHTML=itemArt(id,"pet-drag-art");document.body.append(ghost);
+           selectExtra(id);dragActive=true;ghost=document.createElement("div");ghost.className="pet-drag-ghost";ghost.innerHTML=itemArt(id,"pet-drag-art");document.body.append(ghost);lastY=e.clientY;frame=requestAnimationFrame(autoScroll);
          }
-         if(ghost){e.preventDefault();ghost.style.left=e.clientX+"px";ghost.style.top=e.clientY+"px";}
+         if(ghost){e.preventDefault();lastY=e.clientY;ghost.style.left=e.clientX+"px";ghost.style.top=e.clientY+"px";}
        });
-       b.addEventListener("pointerup",e=>{if(!start||e.pointerId!==start.pointer)return;const wasDrag=!!ghost,zone=root.querySelector('[data-furniture="'+requiredFurniture(catalogItem(id))+'"]'),rect=zone?.getBoundingClientRect();cleanup();if(wasDrag){suppressUntil=Date.now()+500;if(rect&&e.clientX>=rect.left&&e.clientX<=rect.right&&e.clientY>=rect.top&&e.clientY<=rect.bottom)useExtra(id);}});
+       b.addEventListener("pointerup",e=>{if(!start||e.pointerId!==start.pointer)return;const wasDrag=!!ghost,rect=root.querySelector(".pet-picture")?.getBoundingClientRect();cleanup();if(wasDrag){suppressUntil=Date.now()+500;if(rect&&e.clientX>=rect.left&&e.clientX<=rect.right&&e.clientY>=rect.top&&e.clientY<=rect.bottom)useExtra(id);}});
        b.addEventListener("pointercancel",cleanup);b.addEventListener("lostpointercapture",cleanup);
      });
    }
@@ -102,7 +100,11 @@
     const sh=data.shop, owned=ownedIds();
     return sh.catalog.filter(i=>visibleShopItem(i)&&(i.category===shopCategory||(shopCategory==="Kuscheltiere"&&i.id==="spielzeugkorb"))).sort((a,b)=>Number(furnitureIds.has(b.id))-Number(furnitureIds.has(a.id))||a.price-b.price).map(i=>{
       const have=owned.has(i.id), needed=requiredFurniture(i), locked=needed&&!owned.has(needed), can=sh.unlocked&&!have&&!locked&&sh.bonusCoins>=i.price&&data.pet?.balance>=i.price;
-      return '<div class="pet-shop-item'+(furnitureIds.has(i.id)?' pet-furniture-card':'')+(locked&&!have?' pet-item-locked':'')+'">'+shopIcon(i,"pet-shop-icon")+'<strong>'+escape(i.title)+'</strong><span class="pet-shop-price">'+coinIcon+' '+i.price+' '+(i.price===1?'Münze':'Münzen')+'</span><button type="button" data-shop-action="buy" data-item="'+escape(i.id)+'"'+(can?'':' disabled')+'>'+(have?'Im Besitz':locked?'🔒 Erst '+furnitureTitle(needed):'Kaufen')+'</button></div>';
+      const furniture=furnitureIds.has(i.id), inScene=sceneIds.includes(i.id), ready=itemAvailable(i.id)&&!data.paused;
+      const price='<span class="pet-shop-price">'+coinIcon+' '+i.price+' '+(i.price===1?'Münze':'Münzen')+'</span>';
+      const label= !ready?(locked?'🔒 Erst '+furnitureTitle(needed):'Im Besitz'):inScene?'✓ '+(needed==="leckereientisch"?'Auf dem Tisch':'Im Korb')+' · Zurücknehmen':needed==="leckereientisch"?'Auf den Tisch stellen':'In den Korb legen';
+      if(have&&!furniture)return '<div class="pet-shop-item pet-owned-item"><button type="button" class="pet-shop-placement'+(inScene?' pet-on-display':'')+'" data-shop-place="'+escape(i.id)+'" aria-pressed="'+(selectedItem===i.id||inScene)+'"'+(ready?'':' disabled')+'>'+shopIcon(i,"pet-shop-icon")+'<strong>'+escape(i.title)+'</strong>'+price+'<span class="pet-placement-label">'+escape(label)+'</span></button></div>';
+      return '<div class="pet-shop-item'+(furniture?' pet-furniture-card':'')+(locked&&!have?' pet-item-locked':'')+'">'+shopIcon(i,"pet-shop-icon")+'<strong>'+escape(i.title)+'</strong>'+price+'<button type="button" data-shop-action="buy" data-item="'+escape(i.id)+'"'+(can?'':' disabled')+'>'+(have?'Im Besitz':locked?'🔒 Erst '+furnitureTitle(needed):'Kaufen')+'</button></div>';
     }).join("");
    }
    function shopHtml(){
@@ -112,7 +114,7 @@
     let status=sh.unlocked?(data.testMode?"Testmodus · Freigeschaltet":"Freigeschaltet"):"🔒 Noch gesperrt";
     let last=sh.lastSales?.[0];
     return '<section class="pet-shop" aria-label="Haustiershop"><div class="pet-shop-head"><div><h3>Haustiershop</h3><span class="pet-shop-locked">'+escape(status)+'</span></div><strong>'+coinIcon+' '+sh.bonusCoins+' '+(sh.bonusCoins===1?'Extramünze':'Extramünzen')+'</strong></div><p class="pet-shop-hint">'+escape(hint)+'<br>'+(data.testMode?"Im Testmodus gelten gespendete Münzen für die Shopfreigabe.":"Extras gibt es für Lernzeit über 90 Minuten pro Woche.")+'</p>'+
-      '<div class="pet-shop-tabs" role="group" aria-label="Shop-Rubriken">'+categories.map(c=>'<button type="button" data-shop-category="'+escape(c)+'" aria-pressed="'+(shopCategory===c)+'">'+escape(c)+'</button>').join("")+'</div><div class="pet-shop-catalog">'+shopCards()+'</div><p class="pet-shop-feedback" aria-live="polite"></p>'+
+      '<div class="pet-shop-tabs" role="group" aria-label="Shop-Rubriken">'+categories.map(c=>'<button type="button" data-shop-category="'+escape(c)+'" aria-pressed="'+(shopCategory===c)+'">'+escape(c)+'</button>').join("")+'</div><p class="pet-shop-use-hint" data-item-hint aria-live="polite">'+(canUseExtras()?"Gekaufte Extras antippen oder direkt zum Haustierbild ziehen.":"Deine gekauften Extras kannst du wieder platzieren, sobald dein Drache überglücklich ist.")+'</p><div class="pet-shop-catalog">'+shopCards()+'</div><p class="pet-shop-feedback" aria-live="polite"></p>'+
       (last?'<p class="pet-shop-hint">Zuletzt zurückverkauft: '+escape(last.title)+' · +'+last.coins+' '+coinIcon+' für die Grundversorgung.</p>':'')+'</section>';
    }
    function bindShop(){
@@ -123,7 +125,7 @@
     }));
     bindShopActions(root);
    }
-   function bindShopActions(el){if(!el)return;el.querySelectorAll("[data-shop-action]").forEach(b=>b.onclick=()=>void act(b.dataset.shopAction,undefined,b.dataset.item));}
+   function bindShopActions(el){if(!el)return;el.querySelectorAll("[data-shop-action]").forEach(b=>b.onclick=()=>void act(b.dataset.shopAction,undefined,b.dataset.item));bindShopPlacement(el);}
    function washReady(p){return !!(p?.elephantOwned&&!p.elephantClean&&!data.paused&&p.water===6&&p.food===6&&p.balance>=6);}
    function washHtml(p){
      if(!p.elephantOwned)return '<section class="pet-wash-station pet-wash-locked" aria-label="Waschmaschine"><img class="pet-wash-locked-img" src="./assets/haustier/waschmaschine.webp" alt=""><div><strong>Waschmaschine</strong><p>🔒 Nach dem Kauf des Kuschelelefanten verfügbar.</p><span>'+coinIcon+' 6 Münzen pro Wäsche</span></div></section>';
@@ -174,7 +176,7 @@
       if(!root.hidden&&previewKey===key)return;
       previewKey=key;
       const prev=root.querySelector('.pet-dragon-art');
-      show('<a class="pet-preview-link" href="./konto.html?bereich=haustier&v=20261222-korb">'+dragonArt(s,true)+'<span class="pet-preview-copy"><span class="pet-preview-title">Mein Haustier</span><strong>'+escape(p?.name||'Dein kleiner Drache')+'</strong><span class="pet-preview-status">'+(p?icons[s]+' '+names[s]:'Gib deinem Drachen einen Namen')+'</span></span><span class="pet-preview-right">'+(p?'<span class="pet-preview-coins">'+coinIcon+' '+p.balance+'</span>':'')+'<span class="pet-preview-cta">'+(p?'Versorgen':'Aufnehmen')+' →</span></span></a>');
+      show('<a class="pet-preview-link" href="./konto.html?bereich=haustier&v=20261222-versorgungsansicht">'+dragonArt(s,true)+'<span class="pet-preview-copy"><span class="pet-preview-title">Mein Haustier</span><strong>'+escape(p?.name||'Dein kleiner Drache')+'</strong><span class="pet-preview-status">'+(p?icons[s]+' '+names[s]:'Gib deinem Drachen einen Namen')+'</span></span><span class="pet-preview-right">'+(p?'<span class="pet-preview-coins">'+coinIcon+' '+p.balance+'</span>':'')+'<span class="pet-preview-cta">'+(p?'Versorgen':'Aufnehmen')+' →</span></span></a>');
       const current=root.querySelector('.pet-dragon-art');if(prev&&current&&prev.dataset.stage===current.dataset.stage&&prev.dataset.outfit===current.dataset.outfit)current.replaceWith(prev);
       bindOutfit();
       return;
@@ -185,7 +187,7 @@
       bindShop();
       return;
     }
-    const p=data.pet,s=p.stage;
+    const p=data.pet,s=p.stage;if(!p.elephantOwned){washOpen=false;washSelected=false;}
     const bar=names.map((n,i)=>'<div class="pet-segment" '+(i===s?'aria-current="true"':'')+'><span class="pet-icon">'+icons[i]+'</span><span class="pet-label">'+(i===0?"Schlaf":n)+'</span><div class="pet-track"><i style="background:'+colors[i]+';width:'+(i<s?100:i>s?0:s===0?100:Math.max(0,Math.min(100,effectiveLeft(p)/p.stageDurationSeconds*100)))+'%"></i></div></div>').join("");
     const meter=(name,v,c,icon="")=>'<div class="pet-meter"><div class="pet-line"><span class="pet-meter-label">'+icon+escape(name)+'</span><span>'+v+' / 6</span></div><div class="pet-track" role="progressbar" aria-label="'+escape(name)+'" aria-valuenow="'+v+'" aria-valuemax="6" aria-valuemin="0"><i style="width:'+v/6*100+'%;background:'+c+'"></i></div></div>';
     const up=s===4?'Dein Drache ist überglücklich!':'↗ Noch '+p.careCoins+' Münzen bis „'+names[p.nextStage]+'“';
@@ -195,17 +197,18 @@
     const prev=root.querySelector(".pet-picture .pet-dragon-art"), renameOpen=root.querySelector(".pet-rename")?.open, testOpen=root.querySelector(".pet-test-panel")?.open??true;
     show('<header class="pet-line pet-header"><div><span class="pet-sub">Mein Drache</span><h2>'+escape(p.name)+'</h2><strong style="color:'+colors[s]+'">'+icons[s]+' '+names[s]+'</strong></div><strong class="pet-coins" aria-label="Münzkonto">'+coinIcon+' '+p.balance+'</strong></header>'+
     testPanelHtml(p,testOpen)+'<details class="pet-details pet-rename"'+(renameOpen?' open':'')+'><summary>✏️ Namen ändern</summary><form class="pet-name-form"><label>Neuer Name<input name="name" maxlength="24" required value="'+escape(p.name)+'"></label><button type="submit">Speichern</button></form></details>'+
-    '<div class="pet-picture'+(s===4?' pet-play-scene':'')+(s===4&&[...furnitureIds].some(id=>ownedIds().has(id))?' pet-has-furniture':'')+'">'+dragonArt(s)+furnitureHtml('leckereientisch')+furnitureHtml('spielzeugkorb')+'</div>'+trayHtml()+
     '<div class="pet-segments" aria-label="Zustandsbalken">'+bar+'</div><div class="pet-info pet-up"><strong>'+escape(up)+'</strong><span>'+escape(practice)+'</span></div><div class="pet-info pet-down"><strong data-pet-countdown>'+escape(statusText(p))+'</strong><span>Wenn du dein Haustier nicht weiter versorgst.</span></div>'+
     meter("Wasser",p.water,"#58ace0",waterIcon)+meter("Futter",p.food,"#eda456",foodIcon)+meter("Kuscheltier",p.elephantClean?6:0,"#e780b0",elephantIcon)+
-    '<div class="pet-actions"><button type="button" class="pet-primary" data-action="water"'+disabled(frozen||p.water===6||p.balance<1)+'>'+waterIcon+'<span>Wasser geben · '+coinIcon+' 1 Münze</span></button><button type="button" class="pet-primary" data-action="food"'+disabled(frozen||p.food===6||p.balance<1)+'>'+foodIcon+'<span>Füttern · '+coinIcon+' 1 Münze</span></button>'+(!p.elephantOwned?'<button type="button" class="pet-wide" data-action="elephant"'+disabled(frozen||p.water!==6||p.food!==6||p.balance<6)+'>'+elephantIcon+'<span>Kuschelelefant kaufen · '+coinIcon+' 6 Münzen</span></button>':'')+'</div>'+washHtml(p)+
-    '<p class="pet-note" aria-live="polite"></p><p class="pet-foot">'+(data.testMode?'Testmodus: Testmünzen zählen nicht als Lernzeit. Echte Wochenmünzen: '+p.weeklyCoins+' '+coinIcon+'.':'Pro 5 zusammenhängenden aktiven Lernminuten erhältst du automatisch eine Münze. Diese Woche: '+p.weeklyCoins+' '+coinIcon+'.')+'</p>'+shopHtml());
+    '<div class="pet-actions"><button type="button" class="pet-primary" data-action="water"'+disabled(frozen||p.water===6||p.balance<1)+'>'+waterIcon+'<span>Wasser geben · '+coinIcon+' 1 Münze</span></button><button type="button" class="pet-primary" data-action="food"'+disabled(frozen||p.food===6||p.balance<1)+'>'+foodIcon+'<span>Füttern · '+coinIcon+' 1 Münze</span></button>'+(!p.elephantOwned?'<button type="button" class="pet-primary pet-elephant-action" data-action="elephant"'+disabled(frozen||p.water!==6||p.food!==6||p.balance<6)+'>'+elephantIcon+'<span>Kuschelelefant kaufen · '+coinIcon+' 6 Münzen</span></button>':'<button type="button" class="pet-primary pet-wash-toggle" data-wash-toggle aria-expanded="'+washOpen+'" aria-controls="petWashPanel">'+careIcon("waschmaschine")+'<span>Waschmaschine · '+coinIcon+' 6 Münzen</span><span class="pet-wash-chevron" aria-hidden="true">'+(washOpen?'▴':'▾')+'</span></button>')+'</div>'+(p.elephantOwned&&washOpen?'<div id="petWashPanel">'+washHtml(p)+'</div>':'')+
+    '<p class="pet-note" aria-live="polite"></p><p class="pet-foot">'+(data.testMode?'Testmodus: Testmünzen zählen nicht als Lernzeit. Echte Wochenmünzen: '+p.weeklyCoins+' '+coinIcon+'.':'Pro 5 zusammenhängenden aktiven Lernminuten erhältst du automatisch eine Münze. Diese Woche: '+p.weeklyCoins+' '+coinIcon+'.')+'</p>'+ 
+    '<div class="pet-picture'+(s===4?' pet-play-scene':'')+(s===4&&[...furnitureIds].some(id=>ownedIds().has(id))?' pet-has-furniture':'')+'">'+dragonArt(s)+furnitureHtml('leckereientisch')+furnitureHtml('spielzeugkorb')+'</div>'+shopHtml());
     const current=root.querySelector(".pet-picture .pet-dragon-art");if(prev&&current&&prev.dataset.stage===current.dataset.stage&&prev.dataset.outfit===current.dataset.outfit)current.replaceWith(prev);
     bindOutfit();
     bindScene();
     root.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>void act(b.dataset.action)));
     root.querySelector("form").addEventListener("submit",e=>{e.preventDefault();void act("rename",String(new FormData(e.target).get("name")))});
     bindShop();
+    root.querySelector("[data-wash-toggle]")?.addEventListener("click",()=>{if(loading)return;washOpen=!washOpen;if(!washOpen)washSelected=false;render();});
     bindWash();
     bindTestPanel();
    }
@@ -240,7 +243,7 @@
       // Avoid replacing a name input while the student is typing.
       if(action!=="get"||!root.querySelector("form")||!data.enabled||(data.pet&&!root.querySelector(".pet-header"))||(data.pet&&!root.querySelector("input:focus")))render();
       if(action.startsWith("test_")){testMessage(action);message(data.error||"");}
-      else if(action==="buy"||action==="consume"||action==="place"||action==="return"){const msg=root.querySelector(".pet-shop-feedback");if(msg)msg.textContent=data.error||(action==="buy"?(furnitureIds.has(item)?"Gekauft! Deine neue Ausstattung steht beim Drachen.":"Gekauft! Dein Extra liegt auf der Ablage."):"");message(data.error||"");}
+      else if(action==="buy"||action==="consume"||action==="place"||action==="return"){const msg=root.querySelector(".pet-shop-feedback");if(msg)msg.textContent=data.error||(action==="buy"?(furnitureIds.has(item)?"Gekauft! Deine neue Ausstattung steht beim Drachen.":"Gekauft! Ziehe dein Extra jetzt direkt aus dem Shop zum Haustierbild."):"");message(data.error||"");}
       else if(data.error)message(data.error);
       else if(action!=="get"){if(action==="rename"){const box=root.querySelector(".pet-rename");if(box)box.open=false;message("Der neue Name wurde gespeichert.");}else message(wasWash?"Dein Elefant ist wieder sauber!":"Gespeichert.");}
     }catch(e){if(gen===generation){if(data?.enabled){render();message("Verbindung unterbrochen. Versuche es gleich erneut.");}else root.hidden=true;}}
