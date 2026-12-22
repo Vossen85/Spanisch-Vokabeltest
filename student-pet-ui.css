@@ -230,3 +230,7 @@
  #studentPet .pet-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
  #studentPet .pet-wash-toggle,#studentPet .pet-elephant-action{grid-column:1/-1}
 }
+
+/* Side by side information under the mood bar on tablets and wider screens. */
+#studentPet .pet-state-info{display:grid;grid-template-columns:1fr;gap:0}
+@media (min-width:600px){#studentPet .pet-state-info{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px}#studentPet .pet-state-info .pet-info{min-width:0}}
