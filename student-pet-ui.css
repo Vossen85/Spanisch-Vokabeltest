@@ -188,7 +188,7 @@
 #studentPet .pet-has-furniture .pet-toy-basket{grid-column:2;grid-row:2;justify-self:end}
 #studentPet .pet-furniture-base,#studentPet .pet-basket-front{position:absolute;bottom:0;left:0;width:100%;height:auto;max-height:none;object-fit:contain;pointer-events:none}
 #studentPet .pet-furniture-base{z-index:0}
-#studentPet .pet-basket-front{z-index:3;clip-path:polygon(0 53%,16% 49%,35% 51%,50% 53%,70% 50%,86% 47%,100% 52%,100% 100%,0 100%)}
+#studentPet .pet-basket-front{z-index:4;clip-path:polygon(0 53%,16% 49%,35% 51%,50% 53%,70% 50%,86% 47%,100% 52%,100% 100%,0 100%)}
 #studentPet .pet-furniture-item{position:absolute;left:var(--slot-x);bottom:var(--slot-y);width:var(--slot-size);aspect-ratio:1;transform:translateX(-50%);z-index:2;display:grid;place-items:end center;border:0;background:transparent;padding:0;min-width:0;cursor:pointer;border-radius:10px}
 #studentPet .pet-furniture-item:hover,#studentPet .pet-furniture-item:focus-visible{outline:2px solid #85b59c;outline-offset:1px;z-index:4}
 #studentPet .pet-furniture-icon{width:100%;height:100%;display:flex;align-items:end;justify-content:center;pointer-events:none}
@@ -208,7 +208,8 @@
 
 /* Toys sit behind the plush figures, independent of purchase/placement order. */
 #studentPet .pet-toy-basket .pet-furniture-item.pet-in-back{z-index:1}
-#studentPet .pet-toy-basket .pet-furniture-item:not(.pet-in-back){z-index:2}
+#studentPet .pet-toy-basket .pet-furniture-item:not(.pet-in-back):not(.pet-in-front){z-index:2}
+#studentPet .pet-toy-basket .pet-furniture-item.pet-in-front{z-index:3}
 
 /* Care controls first; purchased items are draggable directly from their shop cards. */
 #studentPet .pet-actions{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
