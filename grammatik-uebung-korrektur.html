@@ -32,9 +32,9 @@ table{width:100%;border-collapse:collapse;margin-top:8px}th,td{text-align:left;p
 <section id="loading" class="card"><h1>Korrektur wird geladen …</h1></section>
 <section id="errorCard" class="card" style="display:none"><div id="errorText" class="error"></div></section>
 <section id="content" class="card" style="display:none">
-<h1>Auswertung – Testsimulation</h1><div class="sub">Spanisch – Grammatiktraining</div>
+<h1>Auswertung – Testsimulation</h1><div class="sub"><span id="reportType">Spanisch – Grammatiktraining</span></div>
 <div class="resultbox"><div><span class="tiny">Punkte</span><strong id="points"></strong></div><div><span class="tiny">Prozent</span><strong id="percent"></strong></div><div><span class="tiny">Note</span><strong id="grade"></strong></div><div><span class="tiny">Oberstufenpunkte</span><strong id="op"></strong></div></div>
-<div class="note"><strong>Bewertung:</strong> 1 Punkt = richtig · 0,5 Punkte = nur Akzent- bzw. Groß-/Kleinschreibungsfehler · 0 Punkte = falsch.</div>
+<div id="gradeBreakdown" class="resultbox" style="display:none"></div><div class="note" id="reportRule"><strong>Bewertung:</strong> 1 Punkt = richtig · 0,5 Punkte = nur Akzent- bzw. Groß-/Kleinschreibungsfehler · 0 Punkte = falsch.</div>
 <div class="report-legend"><span><i class="report-key correct"></i> Richtig (1 P.)</span><span><i class="report-key half"></i> Teilweise (0,5 P.)</span><span><i class="report-key wrong"></i> Falsch (0 P.)</span></div>
 <div class="actions no-print"><button id="downloadPdfBtn" class="primary" type="button">PDF herunterladen</button><button id="printBtn" class="secondary" type="button">Drucken / als PDF sichern</button><button id="backBtn" class="secondary" type="button">Zurück</button></div>
 <p id="pdfStatus" class="report-download-msg no-print" aria-live="polite"></p>
@@ -60,7 +60,7 @@ table{width:100%;border-collapse:collapse;margin-top:8px}th,td{text-align:left;p
 </div>
 <script defer src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
-<script defer src="./simulation-correction-report.js?v=20261119-1"></script>
+<script defer src="./simulation-correction-report.js?v=20261222-1"></script>
 <script>
 const SUPABASE_URL="https://jzolxrqrrljwpmjbdxmo.supabase.co";
 const SUPABASE_KEY="sb_publishable_AGUrdmy8nEQZJlPfgd9qbw_J6xkojrj";
@@ -79,12 +79,20 @@ async function load(){
   const res=await fetch(SUPABASE_URL+"/functions/v1/grammar-practice-test",{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY,"Authorization":"Bearer "+SUPABASE_KEY},body:JSON.stringify({action:"session",accessToken:token})});
   const data=await res.json();if(!res.ok||data.error)throw new Error(data.error||"Korrektur konnte nicht geladen werden.");if(!data.submitted||!data.result)throw new Error("Für diese Testsimulation liegt noch keine abgegebene Korrektur vor.");
   const r=data.result;correctionResult=r;$("points").textContent=r.summary.rawPoints+" / "+r.summary.maxPoints;$("percent").textContent=Number(r.summary.percent).toFixed(1)+" %";$("grade").textContent=r.summary.gradeText;$("op").textContent=r.summary.upperSchoolPoints;
-  const root=$("questions");root.innerHTML="";
+  const combined=r.config?.practiceType==="combined";
+  if(combined){
+   $("reportType").textContent="Spanisch – Vokabeln & Grammatik";
+   $("reportRule").innerHTML="<strong>Bewertung:</strong> Vokabeln: ein kleiner Fehler (Artikel, Verbindungswort, Akzent oder Groß-/Kleinschreibung) = 0,5 Punkte, mehrere kleine Fehler oder falsches Hauptwort = 0 Punkte. Grammatik: je Teilantwort 1, 0,5 oder 0 Punkte. Gesamtnote = Mittelwert der Oberstufenpunkte beider Teile (je 50 %).";
+   const b=r.summary.gradeBreakdown;
+   if(b){const box=$("gradeBreakdown");box.style.display="grid";box.style.gridTemplateColumns="repeat(2,minmax(0,1fr))";box.innerHTML=[["Vokabeln",b.vocabulary],["Grammatik",b.grammar]].map(([label,p])=>'<div><span class="tiny">'+label+'</span><strong>Note '+esc(p.grade)+' · '+esc(p.upperSchoolPoints)+' OP</strong>'+esc(p.points)+' / '+esc(p.maxPoints)+' P. · '+Number(p.percent).toFixed(1)+' %</div>').join("");}
+  }
+  const root=$("questions");root.innerHTML="";let previousKind="";
   for(const x of (r.corrections||[])){
+   const isVocab=x.questionKind==="vocab";if(combined&&previousKind!==x.questionKind){const h=document.createElement("h2");h.textContent=isVocab?"Teil 1 – Vokabeln":"Teil 2 – Grammatik";h.style.gridColumn="1 / -1";root.appendChild(h);previousKind=x.questionKind;}
    const q=document.createElement("section");q.className="question";const rows=[],tp=Number(x.translationPoint)||0;
-   rows.push("<tr><td><strong>Deutsche Bedeutung</strong></td><td class='"+answerShade(tp)+" student-answer'>"+answerText(x.translation)+"</td><td>"+esc(x.expectedTranslation||"—")+"</td><td class='pts'>"+pointText(tp)+"</td></tr>");
+   rows.push("<tr><td><strong>"+(isVocab?"Spanische Übersetzung":"Deutsche Bedeutung")+"</strong></td><td class='"+answerShade(tp)+" student-answer'>"+answerText(x.translation)+"</td><td>"+esc(x.expectedTranslation||"—")+"</td><td class='pts'>"+pointText(tp)+"</td></tr>");
    (x.labels||[]).forEach((lab,i)=>{const p=Number(x.formPoints?.[i])||0;rows.push("<tr><td><strong>"+esc(lab)+"</strong></td><td class='"+answerShade(p)+" student-answer'>"+answerText(x.forms?.[i])+"</td><td>"+esc(x.expectedForms?.[i]||"—")+"</td><td class='pts'>"+pointText(p)+"</td></tr>")});
-   q.innerHTML="<div class='qhead'><div><div class='tense'>"+esc(tenseLabel(x.mode,x.topicGroup))+"</div><div class='verb'>"+esc(x.position+". "+x.sourceText)+"</div></div><div class='qscore'>"+pointText(x.points)+" / "+x.maxPoints+" P.</div></div><div class='question-table-wrap'><table class='report-table'><thead><tr><th>Teil</th><th>Schülerantwort</th><th>Richtige Lösung</th><th>Punkte</th></tr></thead><tbody>"+rows.join("")+"</tbody></table></div>";
+   q.innerHTML="<div class='qhead'><div><div class='tense'>"+esc(isVocab?"Vokabeln":tenseLabel(x.mode,x.topicGroup))+"</div><div class='verb'>"+esc(x.position+". "+x.sourceText)+"</div></div><div class='qscore'>"+pointText(x.points)+" / "+x.maxPoints+" P.</div></div><div class='question-table-wrap'><table class='report-table'><thead><tr><th>Teil</th><th>Schülerantwort</th><th>Richtige Lösung</th><th>Punkte</th></tr></thead><tbody>"+rows.join("")+"</tbody></table></div>";
    root.appendChild(q);
   }
   $("loading").style.display="none";$("content").style.display="block";
@@ -95,7 +103,7 @@ $("downloadPdfBtn").addEventListener("click",()=>{
   $("pdfStatus").textContent="";
   try{
     if(!window.AvanzaSimulationReport)throw new Error("Die PDF-Funktion ist noch nicht geladen.");
-    window.AvanzaSimulationReport.download("grammar",correctionResult);
+    window.AvanzaSimulationReport.download(correctionResult?.config?.practiceType==="combined"?"combined":"grammar",correctionResult);
   }catch(error){
     $("pdfStatus").textContent=error.message+" Alternativ kannst du über „Drucken / als PDF sichern“ eine PDF speichern.";
   }
