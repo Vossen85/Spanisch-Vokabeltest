@@ -234,3 +234,10 @@
 /* Side by side information under the mood bar on tablets and wider screens. */
 #studentPet .pet-state-info{display:grid;grid-template-columns:1fr;gap:0}
 @media (min-width:600px){#studentPet .pet-state-info{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px}#studentPet .pet-state-info .pet-info{min-width:0}}
+
+/* Owned furniture can also be dragged back from the scene. */
+#studentPet .pet-furniture{touch-action:none;user-select:none;cursor:grab}
+#studentPet .pet-shop.pet-return-target{outline:2px dashed #86c7ac;outline-offset:-3px}
+.pet-drag-ghost.pet-furniture-drag{width:128px;height:80px}
+.pet-furniture-drag .pet-drag-art{width:120px;height:72px}
+#studentPet .pet-furniture-card .pet-shop-placement .pet-shop-icon.has-art{height:78px;width:100%;background:transparent}

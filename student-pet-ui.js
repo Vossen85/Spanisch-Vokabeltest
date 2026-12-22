@@ -33,11 +33,13 @@
    const wearables=new Set(["schleife","schal","glitzerhausschuhe","kristallarmband","sonnenbrille","muetze"]);
    const canUseExtras=()=>data?.pet?.stage===4;
    const catalogItem=id=>data?.shop?.catalog?.find(i=>i.id===id);
-   const itemAvailable=id=>{const i=catalogItem(id),o=ownedIds(),needed=requiredFurniture(i);return o.has(id)&&visibleShopItem(i)&&!furnitureIds.has(id)&&canUseExtras()&&(!needed||o.has(needed));};
+   const itemAvailable=id=>{const i=catalogItem(id),o=ownedIds(),needed=requiredFurniture(i);return o.has(id)&&visibleShopItem(i)&&canUseExtras()&&(!needed||o.has(needed));};
+   const furnitureOnDisplay=id=>furnitureIds.has(id)&&itemAvailable(id)&&sceneIds.includes(id);
+   const canPlaceItem=id=>{const needed=requiredFurniture(catalogItem(id));return itemAvailable(id)&&(!needed||furnitureOnDisplay(needed));};
    const selectionKey=()=>uid?"avanza-pet-scene-v1:"+uid:null;
    function loadScene(){try{const v=JSON.parse(localStorage.getItem(selectionKey())||"[]");sceneIds=Array.isArray(v)?[...new Set(v.filter(x=>typeof x==="string"))].slice(0,30):[];}catch{sceneIds=[];}}
    function saveScene(){try{const key=selectionKey();if(key)localStorage.setItem(key,JSON.stringify(sceneIds));}catch{}}
-   function reconcileScene(){if(!data?.shop)return;const o=ownedIds();const old=sceneIds.filter(id=>wearables.has(id)&&o.has(id));sceneIds=[...new Set([...old,...data.shop.owned.filter(i=>i.placed&&o.has(i.id)).map(i=>i.id)])];saveScene();if(selectedItem&&!itemAvailable(selectedItem))selectedItem=null;}
+   function reconcileScene(){if(!data?.shop)return;const o=ownedIds();const old=sceneIds.filter(id=>wearables.has(id)&&o.has(id));sceneIds=[...new Set([...old,...data.shop.owned.filter(i=>i.placed&&o.has(i.id)).map(i=>i.id)])];saveScene();if(selectedItem&&!canPlaceItem(selectedItem))selectedItem=null;}
    const equipped=()=>wearablesEnabled&&canUseExtras()?sceneIds.filter(id=>wearables.has(id)&&itemAvailable(id)):[];
    const placed=()=>canUseExtras()?sceneIds.filter(id=>!wearables.has(id)&&itemAvailable(id)):[];
    function itemArt(id,cls){const i=catalogItem(id);return i?shopIcon(i,cls):"";}
@@ -47,50 +49,71 @@
    }
    function bindOutfit(){const art=root.querySelector(".pet-dragon-art"),c=art?.querySelector("canvas");if(c&&!c.dataset.started&&window.AvanzaPetOutfits){c.dataset.started="1";window.AvanzaPetOutfits.attach(c,equipped());}}
    function furnitureHtml(kind){
-     if(!canUseExtras()||!ownedIds().has(kind))return "";
+     if(!furnitureOnDisplay(kind))return "";
      const table=kind==="leckereientisch", file="./assets/haustier/shop/"+kind+".webp";
      const slots=table?{erdbeeren:[18,43,23],bonbons:[39,45,23],lolly:[60,45,24],cupcake:[81,43,24]}:
        {ball:[67,36,28],seifenblasen:[69,28,20],baukloetze:[39,38,35],hase:[27,31,34],axolotl:[53,31,31],erdferkel:[80,30,35]};
      const contents=placed().filter(id=>requiredFurniture(catalogItem(id))===kind&&slots[id]).map(id=>{
        const [x,y,size]=slots[id];const behind=!table&&["ball","baukloetze"].includes(id),front=!table&&id==="seifenblasen";return '<button class="pet-furniture-item'+(behind?' pet-in-back':front?' pet-in-front':'')+'" type="button" data-return-item="'+escape(id)+'" style="--slot-x:'+x+'%;--slot-y:'+y+'%;--slot-size:'+size+'%" title="Vom Möbelstück nehmen" aria-label="'+escape(catalogItem(id).title)+' zurücklegen">'+itemArt(id,"pet-furniture-icon")+'</button>';
      }).join("");
-     return '<div class="pet-furniture '+(table?'pet-snack-table':'pet-toy-basket')+'" data-furniture="'+kind+'" role="group" tabindex="0" aria-label="'+furnitureTitle(kind)+'"><img class="pet-furniture-base" src="'+file+'" alt="'+furnitureTitle(kind)+'">'+contents+(table?'':'<img aria-hidden="true" class="pet-basket-front" src="'+file+'" alt="">')+'</div>';
+     return '<div class="pet-furniture '+(table?'pet-snack-table':'pet-toy-basket')+'" data-furniture="'+kind+'" role="group" tabindex="0" aria-label="'+furnitureTitle(kind)+' – zum Zurücknehmen in den Shop ziehen"><img class="pet-furniture-base" src="'+file+'" alt="'+furnitureTitle(kind)+'">'+contents+(table?'':'<img aria-hidden="true" class="pet-basket-front" src="'+file+'" alt="">')+'</div>';
    }
    function selectExtra(id,scrollToScene=false){
-     if(loading||!itemAvailable(id))return;
+     if(loading||!canPlaceItem(id)||data.paused)return;
      selectedItem=id;
      root.querySelectorAll("[data-shop-place]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.shopPlace===id||sceneIds.includes(b.dataset.shopPlace))));
      root.querySelectorAll("[data-furniture]").forEach(el=>el.classList.toggle("pet-target-ready",el.dataset.furniture===requiredFurniture(catalogItem(id))));
+     root.querySelector(".pet-picture")?.classList.toggle("pet-target-ready",furnitureIds.has(id));
      const hint=root.querySelector("[data-item-hint]");if(hint)hint.textContent="Tippe auf das Haustierbild oder ziehe das Extra dorthin.";
      if(scrollToScene)root.querySelector(".pet-picture")?.scrollIntoView?.({behavior:"smooth",block:"center"});
    }
    function useExtra(id){
-     if(loading||!itemAvailable(id)||data.paused)return;selectedItem=null;void act("place",undefined,id);
+     if(loading||!canPlaceItem(id)||data.paused)return;selectedItem=null;void act("place",undefined,id);
    }
    function returnExtra(id){if(loading||!itemAvailable(id)||data.paused)return;selectedItem=null;void act("return",undefined,id);}
    function bindScene(){
      const target=root.querySelector(".pet-picture");if(!target||!canUseExtras())return;
      target.addEventListener("click",()=>{if(selectedItem)useExtra(selectedItem);});
-     root.querySelectorAll("[data-furniture]").forEach(zone=>{const matches=()=>selectedItem&&zone.dataset.furniture===requiredFurniture(catalogItem(selectedItem));if(matches())zone.classList.add("pet-target-ready");zone.addEventListener("keydown",ev=>{if(ev.target===zone&&matches()&&(ev.key==="Enter"||ev.key===" ")){ev.preventDefault();useExtra(selectedItem);}});});
+     root.querySelectorAll("[data-furniture]").forEach(zone=>{
+       const id=zone.dataset.furniture,matches=()=>selectedItem&&(zone.dataset.furniture===requiredFurniture(catalogItem(selectedItem))||furnitureIds.has(selectedItem));
+       if(matches())zone.classList.add("pet-target-ready");
+       zone.addEventListener("keydown",ev=>{if(ev.target===zone&&(ev.key==="Enter"||ev.key===" ")){ev.preventDefault();if(matches())useExtra(selectedItem);else if(!selectedItem)returnExtra(id);}});
+       bindDrag(zone,id,{
+         allowed:e=>!loading&&!data.paused&&!selectedItem&&furnitureOnDisplay(id)&&!e.target?.closest?.("[data-return-item]"),
+         target:()=>root.querySelector(".pet-shop"),
+         onStart:()=>root.querySelector(".pet-shop")?.classList.add("pet-return-target"),
+         onFinish:()=>root.querySelector(".pet-shop")?.classList.remove("pet-return-target"),
+         onDrop:()=>{shopCategory=catalogItem(id).category;returnExtra(id);}
+       });
+     });
      root.querySelectorAll("[data-return-item]").forEach(b=>b.addEventListener("click",ev=>{ev.stopPropagation();if(selectedItem&&selectedItem!==b.dataset.returnItem)useExtra(selectedItem);else returnExtra(b.dataset.returnItem);}));
+   }
+   function bindDrag(el,id,{allowed,target,onStart,onFinish,onDrop}){
+     let start=null,ghost=null,suppressUntil=0,frame=null,lastY=0;
+     function cleanup(){const dragging=!!ghost;ghost?.remove();ghost=null;start=null;if(dragging){dragActive=false;onFinish?.();}if(frame!==null){cancelAnimationFrame(frame);frame=null;}}
+     function autoScroll(){if(!ghost)return;const edge=70,h=window.innerHeight;let dy=lastY<edge?-Math.min(18,(edge-lastY)/3):lastY>h-edge?Math.min(18,(lastY-h+edge)/3):0;if(dy)window.scrollBy(0,dy);frame=requestAnimationFrame(autoScroll);}
+     el.addEventListener("pointerdown",e=>{if(e.button!==0||el.disabled||!allowed(e))return;start={x:e.clientX,y:e.clientY,pointer:e.pointerId};try{el.setPointerCapture(e.pointerId);}catch{}});
+     el.addEventListener("pointermove",e=>{
+       if(!start||e.pointerId!==start.pointer)return;
+       if(!ghost&&Math.hypot(e.clientX-start.x,e.clientY-start.y)>9){
+         onStart?.();dragActive=true;ghost=document.createElement("div");ghost.className="pet-drag-ghost"+(furnitureIds.has(id)?" pet-furniture-drag":"");ghost.innerHTML=itemArt(id,"pet-drag-art");document.body.append(ghost);lastY=e.clientY;frame=requestAnimationFrame(autoScroll);
+       }
+       if(ghost){e.preventDefault();lastY=e.clientY;ghost.style.left=e.clientX+"px";ghost.style.top=e.clientY+"px";}
+     });
+     el.addEventListener("pointerup",e=>{if(!start||e.pointerId!==start.pointer)return;const wasDrag=!!ghost,rect=target()?.getBoundingClientRect();cleanup();if(wasDrag){suppressUntil=Date.now()+500;if(rect&&e.clientX>=rect.left&&e.clientX<=rect.right&&e.clientY>=rect.top&&e.clientY<=rect.bottom)onDrop();}});
+     el.addEventListener("pointercancel",cleanup);el.addEventListener("lostpointercapture",cleanup);
+     return ()=>Date.now()<suppressUntil;
    }
    function bindShopPlacement(el){
      if(!el)return;
      el.querySelectorAll("[data-shop-place]").forEach(b=>{
-       const id=b.dataset.shopPlace;let start=null,ghost=null,suppressUntil=0,frame=null,lastY=0;
-       function cleanup(){ghost?.remove();ghost=null;start=null;dragActive=false;if(frame!==null){cancelAnimationFrame(frame);frame=null;}}
-       function autoScroll(){if(!ghost)return;const edge=70,h=window.innerHeight;let dy=lastY<edge?-Math.min(18,(edge-lastY)/3):lastY>h-edge?Math.min(18,(lastY-h+edge)/3):0;if(dy)window.scrollBy(0,dy);frame=requestAnimationFrame(autoScroll);}
-       b.addEventListener("click",()=>{if(Date.now()<suppressUntil||loading||!itemAvailable(id))return;if(sceneIds.includes(id))returnExtra(id);else selectExtra(id,true);});
-       b.addEventListener("pointerdown",e=>{if(e.button!==0||loading||!itemAvailable(id)||sceneIds.includes(id)||b.disabled)return;start={x:e.clientX,y:e.clientY,pointer:e.pointerId};try{b.setPointerCapture(e.pointerId);}catch{}});
-       b.addEventListener("pointermove",e=>{
-         if(!start||e.pointerId!==start.pointer)return;
-         if(!ghost&&Math.hypot(e.clientX-start.x,e.clientY-start.y)>9){
-           selectExtra(id);dragActive=true;ghost=document.createElement("div");ghost.className="pet-drag-ghost";ghost.innerHTML=itemArt(id,"pet-drag-art");document.body.append(ghost);lastY=e.clientY;frame=requestAnimationFrame(autoScroll);
-         }
-         if(ghost){e.preventDefault();lastY=e.clientY;ghost.style.left=e.clientX+"px";ghost.style.top=e.clientY+"px";}
+       const id=b.dataset.shopPlace, suppressed=bindDrag(b,id,{
+         allowed:()=>!loading&&!data.paused&&canPlaceItem(id)&&!sceneIds.includes(id),
+         target:()=>root.querySelector(".pet-picture"),
+         onStart:()=>selectExtra(id),
+         onDrop:()=>useExtra(id)
        });
-       b.addEventListener("pointerup",e=>{if(!start||e.pointerId!==start.pointer)return;const wasDrag=!!ghost,rect=root.querySelector(".pet-picture")?.getBoundingClientRect();cleanup();if(wasDrag){suppressUntil=Date.now()+500;if(rect&&e.clientX>=rect.left&&e.clientX<=rect.right&&e.clientY>=rect.top&&e.clientY<=rect.bottom)useExtra(id);}});
-       b.addEventListener("pointercancel",cleanup);b.addEventListener("lostpointercapture",cleanup);
+       b.addEventListener("click",()=>{if(suppressed()||loading||!itemAvailable(id)||data.paused)return;if(sceneIds.includes(id))returnExtra(id);else selectExtra(id,true);});
      });
    }
    async function showSnack(id){const target=root.querySelector(".pet-picture");if(!target||!catalogItem(id))return;const snack=document.createElement("div");snack.className="pet-snack-effect";snack.innerHTML=itemArt(id,"pet-snack-art")+'<span>♥</span>';target.append(snack);await new Promise(resolve=>setTimeout(resolve,900));snack.remove();}
@@ -100,10 +123,10 @@
     const sh=data.shop, owned=ownedIds();
     return sh.catalog.filter(i=>visibleShopItem(i)&&(i.category===shopCategory||(shopCategory==="Kuscheltiere"&&i.id==="spielzeugkorb"))).sort((a,b)=>Number(furnitureIds.has(b.id))-Number(furnitureIds.has(a.id))||a.price-b.price).map(i=>{
       const have=owned.has(i.id), needed=requiredFurniture(i), locked=needed&&!owned.has(needed), can=sh.unlocked&&!have&&!locked&&sh.bonusCoins>=i.price&&data.pet?.balance>=i.price;
-      const furniture=furnitureIds.has(i.id), inScene=sceneIds.includes(i.id), ready=itemAvailable(i.id)&&!data.paused;
+      const furniture=furnitureIds.has(i.id), inScene=sceneIds.includes(i.id), ready=itemAvailable(i.id)&&!data.paused&&(inScene||canPlaceItem(i.id)), needsPlacement=needed&&owned.has(needed)&&!furnitureOnDisplay(needed);
       const price='<span class="pet-shop-price">'+coinIcon+' '+i.price+' '+(i.price===1?'Münze':'Münzen')+'</span>';
-      const label= !ready?(locked?'🔒 Erst '+furnitureTitle(needed):'Im Besitz'):inScene?'✓ '+(needed==="leckereientisch"?'Auf dem Tisch':'Im Korb')+' · Zurücknehmen':needed==="leckereientisch"?'Auf den Tisch stellen':'In den Korb legen';
-      if(have&&!furniture)return '<div class="pet-shop-item pet-owned-item"><button type="button" class="pet-shop-placement'+(inScene?' pet-on-display':'')+'" data-shop-place="'+escape(i.id)+'" aria-pressed="'+(selectedItem===i.id||inScene)+'"'+(ready?'':' disabled')+'>'+shopIcon(i,"pet-shop-icon")+'<strong>'+escape(i.title)+'</strong>'+price+'<span class="pet-placement-label">'+escape(label)+'</span></button></div>';
+      const label=!ready?(locked?'🔒 Erst '+furnitureTitle(needed):canUseExtras()&&needsPlacement?'Erst '+furnitureTitle(needed)+' aufstellen':'Im Besitz'):furniture?(inScene?'✓ Aufgestellt · Zurücknehmen':'Im Besitz · Aufstellen'):inScene?'✓ '+(needsPlacement?'Verstaut':needed==="leckereientisch"?'Auf dem Tisch':'Im Korb')+' · Zurücknehmen':needed==="leckereientisch"?'Auf den Tisch stellen':'In den Korb legen';
+      if(have)return '<div class="pet-shop-item pet-owned-item'+(furniture?' pet-furniture-card':'')+'"><button type="button" class="pet-shop-placement'+(inScene?' pet-on-display':'')+'" data-shop-place="'+escape(i.id)+'" aria-pressed="'+(selectedItem===i.id||inScene)+'"'+(ready?'':' disabled')+'>'+shopIcon(i,"pet-shop-icon")+'<strong>'+escape(i.title)+'</strong>'+price+'<span class="pet-placement-label">'+escape(label)+'</span></button></div>';
       return '<div class="pet-shop-item'+(furniture?' pet-furniture-card':'')+(locked&&!have?' pet-item-locked':'')+'">'+shopIcon(i,"pet-shop-icon")+'<strong>'+escape(i.title)+'</strong>'+price+'<button type="button" data-shop-action="buy" data-item="'+escape(i.id)+'"'+(can?'':' disabled')+'>'+(have?'Im Besitz':locked?'🔒 Erst '+furnitureTitle(needed):'Kaufen')+'</button></div>';
     }).join("");
    }
@@ -114,7 +137,7 @@
     let status=sh.unlocked?(data.testMode?"Testmodus · Freigeschaltet":"Freigeschaltet"):"🔒 Noch gesperrt";
     let last=sh.lastSales?.[0];
     return '<section class="pet-shop" aria-label="Haustiershop"><div class="pet-shop-head"><div><h3>Haustiershop</h3><span class="pet-shop-locked">'+escape(status)+'</span></div><strong>'+coinIcon+' '+sh.bonusCoins+' '+(sh.bonusCoins===1?'Extramünze':'Extramünzen')+'</strong></div><p class="pet-shop-hint">'+escape(hint)+'<br>'+(data.testMode?"Im Testmodus gelten gespendete Münzen für die Shopfreigabe.":"Extras gibt es für Lernzeit über 90 Minuten pro Woche.")+'</p>'+
-      '<div class="pet-shop-tabs" role="group" aria-label="Shop-Rubriken">'+categories.map(c=>'<button type="button" data-shop-category="'+escape(c)+'" aria-pressed="'+(shopCategory===c)+'">'+escape(c)+'</button>').join("")+'</div><p class="pet-shop-use-hint" data-item-hint aria-live="polite">'+(canUseExtras()?"Gekaufte Extras antippen oder direkt zum Haustierbild ziehen.":"Deine gekauften Extras kannst du wieder platzieren, sobald dein Drache überglücklich ist.")+'</p><div class="pet-shop-catalog">'+shopCards()+'</div><p class="pet-shop-feedback" aria-live="polite"></p>'+
+      '<div class="pet-shop-tabs" role="group" aria-label="Shop-Rubriken">'+categories.map(c=>'<button type="button" data-shop-category="'+escape(c)+'" aria-pressed="'+(shopCategory===c)+'">'+escape(c)+'</button>').join("")+'</div><p class="pet-shop-use-hint" data-item-hint aria-live="polite">'+(canUseExtras()?"Gekaufte Extras antippen oder zum Haustierbild ziehen. Tisch und Korb kannst du zurück in den Shop ziehen.":"Deine gekauften Extras kannst du wieder platzieren, sobald dein Drache überglücklich ist.")+'</p><div class="pet-shop-catalog">'+shopCards()+'</div><p class="pet-shop-feedback" aria-live="polite"></p>'+
       (last?'<p class="pet-shop-hint">Zuletzt zurückverkauft: '+escape(last.title)+' · +'+last.coins+' '+coinIcon+' für die Grundversorgung.</p>':'')+'</section>';
    }
    function bindShop(){
@@ -176,7 +199,7 @@
       if(!root.hidden&&previewKey===key)return;
       previewKey=key;
       const prev=root.querySelector('.pet-dragon-art');
-      show('<a class="pet-preview-link" href="./konto.html?bereich=haustier&v=20261223-zustandsinfo">'+dragonArt(s,true)+'<span class="pet-preview-copy"><span class="pet-preview-title">Mein Haustier</span><strong>'+escape(p?.name||'Dein kleiner Drache')+'</strong><span class="pet-preview-status">'+(p?icons[s]+' '+names[s]:'Gib deinem Drachen einen Namen')+'</span></span><span class="pet-preview-right">'+(p?'<span class="pet-preview-coins">'+coinIcon+' '+p.balance+'</span>':'')+'<span class="pet-preview-cta">'+(p?'Versorgen':'Aufnehmen')+' →</span></span></a>');
+      show('<a class="pet-preview-link" href="./konto.html?bereich=haustier&v=20261223-moebel-verschieben">'+dragonArt(s,true)+'<span class="pet-preview-copy"><span class="pet-preview-title">Mein Haustier</span><strong>'+escape(p?.name||'Dein kleiner Drache')+'</strong><span class="pet-preview-status">'+(p?icons[s]+' '+names[s]:'Gib deinem Drachen einen Namen')+'</span></span><span class="pet-preview-right">'+(p?'<span class="pet-preview-coins">'+coinIcon+' '+p.balance+'</span>':'')+'<span class="pet-preview-cta">'+(p?'Versorgen':'Aufnehmen')+' →</span></span></a>');
       const current=root.querySelector('.pet-dragon-art');if(prev&&current&&prev.dataset.stage===current.dataset.stage&&prev.dataset.outfit===current.dataset.outfit)current.replaceWith(prev);
       bindOutfit();
       return;
@@ -201,7 +224,7 @@
     meter("Wasser",p.water,"#58ace0",waterIcon)+meter("Futter",p.food,"#eda456",foodIcon)+meter("Kuscheltier",p.elephantClean?6:0,"#e780b0",elephantIcon)+
     '<div class="pet-actions"><button type="button" class="pet-primary" data-action="water"'+disabled(frozen||p.water===6||p.balance<1)+'>'+waterIcon+'<span>Wasser geben · '+coinIcon+' 1 Münze</span></button><button type="button" class="pet-primary" data-action="food"'+disabled(frozen||p.food===6||p.balance<1)+'>'+foodIcon+'<span>Füttern · '+coinIcon+' 1 Münze</span></button>'+(!p.elephantOwned?'<button type="button" class="pet-primary pet-elephant-action" data-action="elephant"'+disabled(frozen||p.water!==6||p.food!==6||p.balance<6)+'>'+elephantIcon+'<span>Kuschelelefant kaufen · '+coinIcon+' 6 Münzen</span></button>':'<button type="button" class="pet-primary pet-wash-toggle" data-wash-toggle aria-expanded="'+washOpen+'" aria-controls="petWashPanel">'+careIcon("waschmaschine")+'<span>Waschmaschine · '+coinIcon+' 6 Münzen</span><span class="pet-wash-chevron" aria-hidden="true">'+(washOpen?'▴':'▾')+'</span></button>')+'</div>'+(p.elephantOwned&&washOpen?'<div id="petWashPanel">'+washHtml(p)+'</div>':'')+
     '<p class="pet-note" aria-live="polite"></p><p class="pet-foot">'+(data.testMode?'Testmodus: Testmünzen zählen nicht als Lernzeit. Echte Wochenmünzen: '+p.weeklyCoins+' '+coinIcon+'.':'Pro 5 zusammenhängenden aktiven Lernminuten erhältst du automatisch eine Münze. Diese Woche: '+p.weeklyCoins+' '+coinIcon+'.')+'</p>'+ 
-    '<div class="pet-picture'+(s===4?' pet-play-scene':'')+(s===4&&[...furnitureIds].some(id=>ownedIds().has(id))?' pet-has-furniture':'')+'">'+dragonArt(s)+furnitureHtml('leckereientisch')+furnitureHtml('spielzeugkorb')+'</div>'+shopHtml());
+    '<div class="pet-picture'+(s===4?' pet-play-scene':'')+(s===4&&[...furnitureIds].some(furnitureOnDisplay)?' pet-has-furniture':'')+'">'+dragonArt(s)+furnitureHtml('leckereientisch')+furnitureHtml('spielzeugkorb')+'</div>'+shopHtml());
     const current=root.querySelector(".pet-picture .pet-dragon-art");if(prev&&current&&prev.dataset.stage===current.dataset.stage&&prev.dataset.outfit===current.dataset.outfit)current.replaceWith(prev);
     bindOutfit();
     bindScene();
@@ -243,7 +266,7 @@
       // Avoid replacing a name input while the student is typing.
       if(action!=="get"||!root.querySelector("form")||!data.enabled||(data.pet&&!root.querySelector(".pet-header"))||(data.pet&&!root.querySelector("input:focus")))render();
       if(action.startsWith("test_")){testMessage(action);message(data.error||"");}
-      else if(action==="buy"||action==="consume"||action==="place"||action==="return"){const msg=root.querySelector(".pet-shop-feedback");if(msg)msg.textContent=data.error||(action==="buy"?(furnitureIds.has(item)?"Gekauft! Deine neue Ausstattung steht beim Drachen.":"Gekauft! Ziehe dein Extra jetzt direkt aus dem Shop zum Haustierbild."):"");message(data.error||"");}
+      else if(action==="buy"||action==="consume"||action==="place"||action==="return"){const msg=root.querySelector(".pet-shop-feedback");if(msg)msg.textContent=data.error||(action==="buy"?(furnitureIds.has(item)?"Gekauft! Ziehe das Möbelstück jetzt zum Haustierbild.":"Gekauft! Ziehe dein Extra jetzt direkt aus dem Shop zum Haustierbild."):"");message(data.error||"");}
       else if(data.error)message(data.error);
       else if(action!=="get"){if(action==="rename"){const box=root.querySelector(".pet-rename");if(box)box.open=false;message("Der neue Name wurde gespeichert.");}else message(wasWash?"Dein Elefant ist wieder sauber!":"Gespeichert.");}
     }catch(e){if(gen===generation){if(data?.enabled){render();message("Verbindung unterbrochen. Versuche es gleich erneut.");}else root.hidden=true;}}
