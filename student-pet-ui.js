@@ -50,7 +50,7 @@
      if(!canUseExtras()||!ownedIds().has(kind))return "";
      const table=kind==="leckereientisch", file="./assets/haustier/shop/"+kind+".webp";
      const slots=table?{erdbeeren:[18,43,23],bonbons:[39,45,23],lolly:[60,45,24],cupcake:[81,43,24]}:
-       {ball:[67,36,28],seifenblasen:[69,28,17],baukloetze:[39,38,28],hase:[27,31,34],axolotl:[53,31,31],erdferkel:[80,30,35]};
+       {ball:[67,36,28],seifenblasen:[69,28,20],baukloetze:[39,38,35],hase:[27,31,34],axolotl:[53,31,31],erdferkel:[80,30,35]};
      const contents=placed().filter(id=>requiredFurniture(catalogItem(id))===kind&&slots[id]).map(id=>{
        const [x,y,size]=slots[id];const behind=!table&&["ball","baukloetze"].includes(id),front=!table&&id==="seifenblasen";return '<button class="pet-furniture-item'+(behind?' pet-in-back':front?' pet-in-front':'')+'" type="button" data-return-item="'+escape(id)+'" style="--slot-x:'+x+'%;--slot-y:'+y+'%;--slot-size:'+size+'%" title="Vom Möbelstück nehmen" aria-label="'+escape(catalogItem(id).title)+' zurücklegen">'+itemArt(id,"pet-furniture-icon")+'</button>';
      }).join("");
@@ -176,7 +176,7 @@
       if(!root.hidden&&previewKey===key)return;
       previewKey=key;
       const prev=root.querySelector('.pet-dragon-art');
-      show('<a class="pet-preview-link" href="./konto.html?bereich=haustier&v=20261223-seifenblasen">'+dragonArt(s,true)+'<span class="pet-preview-copy"><span class="pet-preview-title">Mein Haustier</span><strong>'+escape(p?.name||'Dein kleiner Drache')+'</strong><span class="pet-preview-status">'+(p?icons[s]+' '+names[s]:'Gib deinem Drachen einen Namen')+'</span></span><span class="pet-preview-right">'+(p?'<span class="pet-preview-coins">'+coinIcon+' '+p.balance+'</span>':'')+'<span class="pet-preview-cta">'+(p?'Versorgen':'Aufnehmen')+' →</span></span></a>');
+      show('<a class="pet-preview-link" href="./konto.html?bereich=haustier&v=20261223-spielzeuggroesse">'+dragonArt(s,true)+'<span class="pet-preview-copy"><span class="pet-preview-title">Mein Haustier</span><strong>'+escape(p?.name||'Dein kleiner Drache')+'</strong><span class="pet-preview-status">'+(p?icons[s]+' '+names[s]:'Gib deinem Drachen einen Namen')+'</span></span><span class="pet-preview-right">'+(p?'<span class="pet-preview-coins">'+coinIcon+' '+p.balance+'</span>':'')+'<span class="pet-preview-cta">'+(p?'Versorgen':'Aufnehmen')+' →</span></span></a>');
       const current=root.querySelector('.pet-dragon-art');if(prev&&current&&prev.dataset.stage===current.dataset.stage&&prev.dataset.outfit===current.dataset.outfit)current.replaceWith(prev);
       bindOutfit();
       return;
