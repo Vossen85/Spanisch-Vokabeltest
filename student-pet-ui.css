@@ -184,7 +184,8 @@
 #studentPet .pet-picture.pet-has-furniture{height:auto;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto;gap:4px;padding:8px;align-items:end}
 #studentPet .pet-has-furniture .pet-dragon-art{grid-column:1/-1;grid-row:1;height:220px}
 #studentPet .pet-furniture{width:100%;max-width:440px;aspect-ratio:100/60;position:relative;align-self:end;isolation:isolate;border-radius:12px;box-sizing:border-box;min-width:0;cursor:default}
-#studentPet .pet-furniture:only-of-type{grid-column:1/-1}
+#studentPet .pet-has-furniture .pet-snack-table{grid-column:1;grid-row:2;justify-self:start}
+#studentPet .pet-has-furniture .pet-toy-basket{grid-column:2;grid-row:2;justify-self:end}
 #studentPet .pet-furniture-base,#studentPet .pet-basket-front{position:absolute;bottom:0;left:0;width:100%;height:auto;max-height:none;object-fit:contain;pointer-events:none}
 #studentPet .pet-furniture-base{z-index:0}
 #studentPet .pet-basket-front{z-index:3;clip-path:polygon(0 53%,16% 49%,35% 51%,50% 53%,70% 50%,86% 47%,100% 52%,100% 100%,0 100%)}
@@ -193,16 +194,16 @@
 #studentPet .pet-furniture-icon{width:100%;height:100%;display:flex;align-items:end;justify-content:center;pointer-events:none}
 #studentPet .pet-furniture-icon img{width:100%;height:100%;max-height:none;object-fit:contain;object-position:bottom;pointer-events:none;filter:drop-shadow(0 2px 2px #6c4a3724)}
 #studentPet .pet-furniture.pet-target-ready{outline:2px dashed #86c7ac;outline-offset:-2px;background:#eef9ed;cursor:pointer}
-#studentPet .pet-has-furniture:has(.pet-snack-table):not(:has(.pet-toy-basket)) .pet-snack-table,#studentPet .pet-has-furniture:has(.pet-toy-basket):not(:has(.pet-snack-table)) .pet-toy-basket{grid-column:1/-1;justify-self:center}
+/* Keep identical reserved furniture slots when one is missing. */
 @media(min-width:950px){
- #studentPet .pet-picture.pet-has-furniture:has(.pet-snack-table):has(.pet-toy-basket){grid-template-columns:minmax(0,1fr) minmax(0,.84fr) minmax(0,1fr);grid-template-rows:auto;gap:5px}
- #studentPet .pet-picture.pet-has-furniture:has(.pet-snack-table):has(.pet-toy-basket) .pet-dragon-art{grid-column:2;grid-row:1;align-self:end}
- #studentPet .pet-picture.pet-has-furniture:has(.pet-snack-table):has(.pet-toy-basket) .pet-snack-table{grid-column:1;grid-row:1}
- #studentPet .pet-picture.pet-has-furniture:has(.pet-snack-table):has(.pet-toy-basket) .pet-toy-basket{grid-column:3;grid-row:1}
+ #studentPet .pet-picture.pet-has-furniture{grid-template-columns:minmax(0,1fr) minmax(0,.84fr) minmax(0,1fr);grid-template-rows:auto;gap:5px}
+ #studentPet .pet-has-furniture .pet-dragon-art{grid-column:2;grid-row:1;align-self:end}
+ #studentPet .pet-has-furniture .pet-snack-table{grid-column:1;grid-row:1}
+ #studentPet .pet-has-furniture .pet-toy-basket{grid-column:3;grid-row:1}
 }
 @media(max-width:540px){
- #studentPet .pet-picture.pet-has-furniture{grid-template-columns:1fr;justify-items:center}
- #studentPet .pet-furniture{width:min(97%,390px)}
+ #studentPet .pet-picture.pet-has-furniture{gap:4px;padding:5px}
+ #studentPet .pet-furniture{width:100%;max-width:440px}
 }
 
 /* Toys sit behind the plush figures, independent of purchase/placement order. */
