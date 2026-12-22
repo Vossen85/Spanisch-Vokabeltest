@@ -97,10 +97,10 @@
    function shopHtml(){
     if(!data?.shop)return "";
     const sh=data.shop,p=data.pet;
-    let hint=sh.unlocked?"Wähle ein Extra für deinen Drachen.":!p?"Nimm zuerst deinen Drachen auf.":data.paused?"Der Shop macht Ferien.":p.stage!==4?"Erst Wasser, Futter und den Kuschelelefanten vollständig versorgen.":"Erspiele mehr als 18 Münzen in dieser Woche.";
-    let status=sh.unlocked?"Freigeschaltet":"🔒 Noch gesperrt";
+    let hint=sh.unlocked?"Wähle ein Extra für deinen Drachen.":!p?"Nimm zuerst deinen Drachen auf.":data.paused?"Der Shop macht Ferien.":p.stage!==4?"Erst Wasser, Futter und den Kuschelelefanten vollständig versorgen.":data.testMode?"Spende insgesamt mehr als 18 Testmünzen, um Extras zu kaufen.":"Erspiele mehr als 18 Münzen in dieser Woche.";
+    let status=sh.unlocked?(data.testMode?"Testmodus · Freigeschaltet":"Freigeschaltet"):"🔒 Noch gesperrt";
     let last=sh.lastSales?.[0];
-    return '<section class="pet-shop" aria-label="Haustiershop"><div class="pet-shop-head"><div><h3>Haustiershop</h3><span class="pet-shop-locked">'+escape(status)+'</span></div><strong>'+coinIcon+' '+sh.bonusCoins+' '+(sh.bonusCoins===1?'Extramünze':'Extramünzen')+'</strong></div><p class="pet-shop-hint">'+escape(hint)+'<br>Extras gibt es für Lernzeit über 90 Minuten pro Woche.</p>'+
+    return '<section class="pet-shop" aria-label="Haustiershop"><div class="pet-shop-head"><div><h3>Haustiershop</h3><span class="pet-shop-locked">'+escape(status)+'</span></div><strong>'+coinIcon+' '+sh.bonusCoins+' '+(sh.bonusCoins===1?'Extramünze':'Extramünzen')+'</strong></div><p class="pet-shop-hint">'+escape(hint)+'<br>'+(data.testMode?"Im Testmodus gelten gespendete Münzen für die Shopfreigabe.":"Extras gibt es für Lernzeit über 90 Minuten pro Woche.")+'</p>'+
       '<div class="pet-shop-tabs" role="group" aria-label="Shop-Rubriken">'+categories.map(c=>'<button type="button" data-shop-category="'+escape(c)+'" aria-pressed="'+(shopCategory===c)+'">'+escape(c)+'</button>').join("")+'</div><div class="pet-shop-catalog">'+shopCards()+'</div><p class="pet-shop-feedback" aria-live="polite"></p>'+
       (last?'<p class="pet-shop-hint">Zuletzt zurückverkauft: '+escape(last.title)+' · +'+last.coins+' '+coinIcon+' für die Grundversorgung.</p>':'')+'</section>';
    }
@@ -139,6 +139,22 @@
      machine.addEventListener("dragover",e=>{if(washSelected&&washReady(data?.pet)){e.preventDefault();e.dataTransfer.dropEffect="move";}});
      machine.addEventListener("drop",e=>{if(e.dataTransfer.getData("text/plain")==="avanza-wash-elephant"){e.preventDefault();start();}});
    }
+
+   function testPanelHtml(p,open){
+     if(!data?.testMode||!p)return "";
+     const plus=[1,3,6,18].map(n=>'<button type="button" class="pet-test-add" data-test-action="test_add_'+n+'" aria-label="'+n+' Testmünzen spenden">'+coinIcon+' +'+n+'</button>').join("");
+     return '<details class="pet-test-panel"'+(open?' open':'')+'><summary>'+coinIcon+' <strong>Münzspender · Testkonto</strong></summary><div class="pet-test-content"><div class="pet-test-totals"><span>Testmünzen gespendet: <strong>'+escape(data.testCoinsEarned??0)+'</strong></span><span>Echte Wochenmünzen: <strong>'+p.weeklyCoins+'</strong></span></div><div class="pet-test-adds">'+plus+'</div><div class="pet-test-subtract"><button type="button" data-test-action="test_sub_1"'+(p.balance<1?' disabled':'')+'>−1 Münze</button><button type="button" data-test-action="test_sub_6"'+(p.balance<1?' disabled':'')+'>−6 Münzen</button><button type="button" data-test-action="test_zero"'+(p.balance<1?' disabled':'')+'>Münzkonto leeren</button></div><div class="pet-test-state"><button type="button" data-test-action="test_decay"'+(p.stage===0?' disabled':'')+'>Zustand eine Stufe zurück</button><button type="button" data-test-action="test_reset">Von vorne beginnen</button></div><p>Nur dein Testkonto. Die echten Lernzeiten und Noten bleiben unverändert.</p><div class="pet-test-status" role="status" aria-live="polite"></div></div></details>';
+   }
+   function bindTestPanel(){root.querySelectorAll("[data-test-action]").forEach(b=>b.addEventListener("click",()=>{
+     if(!data?.testMode||loading)return;const action=b.dataset.testAction;
+     if(action==="test_reset"&&!window.confirm("Takita wieder schlafen lassen? Testmünzen, Versorgung und Shopartikel werden zurückgesetzt. Der Name, echte Lernzeiten und Noten bleiben erhalten."))return;
+     void act(action);
+   }));}
+   async function showTestCoin(action){
+     const n=Number(action.slice("test_add_".length));const el=root.querySelector(".pet-coins");if(!el||!n)return;
+     const coin=document.createElement("span");coin.className="pet-test-flying-coin";coin.innerHTML=coinIcon+' +'+n;el.append(coin);await new Promise(resolve=>setTimeout(resolve,480));coin.remove();
+   }
+   function testMessage(action){const n=root.querySelector(".pet-test-status");if(!n)return;const added=action.startsWith("test_add_")?action.slice(9):null;n.textContent=data.error||(added?"+"+added+" Testmünzen":action==="test_reset"?"Takita ist wieder im Startzustand.":action==="test_decay"?"Zum vorherigen Zustand gewechselt.":action==="test_zero"?"Münzkonto geleert.":"Münzen abgezogen.");}
    function render(){
     if(!data?.enabled){root.hidden=true;root.replaceChildren();previewKey=null;return;}
     reconcileScene();
@@ -147,7 +163,7 @@
       if(!root.hidden&&previewKey===key)return;
       previewKey=key;
       const prev=root.querySelector('.pet-dragon-art');
-      show('<a class="pet-preview-link" href="./konto.html?v=20261222-haustier-extras#studentPet">'+dragonArt(s,true)+'<span class="pet-preview-copy"><span class="pet-preview-title">Mein Haustier</span><strong>'+escape(p?.name||'Dein kleiner Drache')+'</strong><span class="pet-preview-status">'+(p?icons[s]+' '+names[s]:'Gib deinem Drachen einen Namen')+'</span></span><span class="pet-preview-right">'+(p?'<span class="pet-preview-coins">'+coinIcon+' '+p.balance+'</span>':'')+'<span class="pet-preview-cta">'+(p?'Versorgen':'Aufnehmen')+' →</span></span></a>');
+      show('<a class="pet-preview-link" href="./konto.html?v=20261222-test-muenzspender#studentPet">'+dragonArt(s,true)+'<span class="pet-preview-copy"><span class="pet-preview-title">Mein Haustier</span><strong>'+escape(p?.name||'Dein kleiner Drache')+'</strong><span class="pet-preview-status">'+(p?icons[s]+' '+names[s]:'Gib deinem Drachen einen Namen')+'</span></span><span class="pet-preview-right">'+(p?'<span class="pet-preview-coins">'+coinIcon+' '+p.balance+'</span>':'')+'<span class="pet-preview-cta">'+(p?'Versorgen':'Aufnehmen')+' →</span></span></a>');
       const current=root.querySelector('.pet-dragon-art');if(prev&&current&&prev.dataset.stage===current.dataset.stage&&prev.dataset.outfit===current.dataset.outfit)current.replaceWith(prev);
       bindOutfit();
       return;
@@ -165,14 +181,14 @@
     const practice=s===4?'Die Versorgung ist vollständig.':p.missingCoins>0?p.practiceMinutes+" Minuten Übungszeit fehlen.":"Du hast genug Münzen. Jetzt kannst du deinen Drachen versorgen.";
     const disabled=b=>b?' disabled':'', frozen=data.paused;
     // Keep the existing img element when the state has not changed so GIF/WebP loops are not restarted by polling.
-    const prev=root.querySelector(".pet-picture .pet-dragon-art"), renameOpen=root.querySelector(".pet-rename")?.open;
+    const prev=root.querySelector(".pet-picture .pet-dragon-art"), renameOpen=root.querySelector(".pet-rename")?.open, testOpen=root.querySelector(".pet-test-panel")?.open??true;
     show('<header class="pet-line pet-header"><div><span class="pet-sub">Mein Drache</span><h2>'+escape(p.name)+'</h2><strong style="color:'+colors[s]+'">'+icons[s]+' '+names[s]+'</strong></div><strong class="pet-coins" aria-label="Münzkonto">'+coinIcon+' '+p.balance+'</strong></header>'+
-    '<details class="pet-details pet-rename"'+(renameOpen?' open':'')+'><summary>✏️ Namen ändern</summary><form class="pet-name-form"><label>Neuer Name<input name="name" maxlength="24" required value="'+escape(p.name)+'"></label><button type="submit">Speichern</button></form></details>'+
+    testPanelHtml(p,testOpen)+'<details class="pet-details pet-rename"'+(renameOpen?' open':'')+'><summary>✏️ Namen ändern</summary><form class="pet-name-form"><label>Neuer Name<input name="name" maxlength="24" required value="'+escape(p.name)+'"></label><button type="submit">Speichern</button></form></details>'+
     '<div class="pet-picture'+(s===4?' pet-play-scene':'')+'"'+(s===4?' tabindex="0" role="group" aria-label="Dein Drache: gewählten Gegenstand hier benutzen"':'')+'>'+dragonArt(s)+placedHtml()+'</div>'+trayHtml()+
     '<div class="pet-segments" aria-label="Zustandsbalken">'+bar+'</div><div class="pet-info pet-up"><strong>'+escape(up)+'</strong><span>'+escape(practice)+'</span></div><div class="pet-info pet-down"><strong data-pet-countdown>'+escape(statusText(p))+'</strong><span>Wenn du dein Haustier nicht weiter versorgst.</span></div>'+
     meter("Wasser",p.water,"#58ace0",waterIcon)+meter("Futter",p.food,"#eda456",foodIcon)+meter("Kuscheltier",p.elephantClean?6:0,"#e780b0",elephantIcon)+
     '<div class="pet-actions"><button type="button" class="pet-primary" data-action="water"'+disabled(frozen||p.water===6||p.balance<1)+'>'+waterIcon+'<span>Wasser geben · '+coinIcon+' 1 Münze</span></button><button type="button" class="pet-primary" data-action="food"'+disabled(frozen||p.food===6||p.balance<1)+'>'+foodIcon+'<span>Füttern · '+coinIcon+' 1 Münze</span></button>'+(!p.elephantOwned?'<button type="button" class="pet-wide" data-action="elephant"'+disabled(frozen||p.water!==6||p.food!==6||p.balance<6)+'>'+elephantIcon+'<span>Kuschelelefant kaufen · '+coinIcon+' 6 Münzen</span></button>':'')+'</div>'+washHtml(p)+
-    '<p class="pet-note" aria-live="polite"></p><p class="pet-foot">Pro 5 zusammenhängenden aktiven Lernminuten erhältst du automatisch eine Münze. Diese Woche: '+p.weeklyCoins+' '+coinIcon+'.</p>'+shopHtml());
+    '<p class="pet-note" aria-live="polite"></p><p class="pet-foot">'+(data.testMode?'Testmodus: Testmünzen zählen nicht als Lernzeit. Echte Wochenmünzen: '+p.weeklyCoins+' '+coinIcon+'.':'Pro 5 zusammenhängenden aktiven Lernminuten erhältst du automatisch eine Münze. Diese Woche: '+p.weeklyCoins+' '+coinIcon+'.')+'</p>'+shopHtml());
     const current=root.querySelector(".pet-picture .pet-dragon-art");if(prev&&current&&prev.dataset.stage===current.dataset.stage&&prev.dataset.outfit===current.dataset.outfit)current.replaceWith(prev);
     bindOutfit();
     bindScene();
@@ -180,6 +196,7 @@
     root.querySelector("form").addEventListener("submit",e=>{e.preventDefault();void act("rename",String(new FormData(e.target).get("name")))});
     bindShop();
     bindWash();
+    bindTestPanel();
    }
    function message(text){const n=root.querySelector(".pet-note");if(n)n.textContent=text||"";}
    async function act(action,name,item){
@@ -194,6 +211,7 @@
       if(gen!==generation||(await client.auth.getSession()).data?.session?.user?.id!==owner)return;
       if(r.error||!r.data)throw Error("Haustier momentan nicht erreichbar.");
       data=r.data;received=Date.now();
+      if(action.startsWith("test_add_")&&!data.error){await showTestCoin(action);if(gen!==generation)return;}
       if(action==="consume"&&!data.error&&item){await showSnack(item);if(gen!==generation)return;}
       if(wasWash&&!data.error&&data.pet?.elephantClean){
         message("🫧 Der Elefant wird gewaschen …");
@@ -210,7 +228,8 @@
       }
       // Avoid replacing a name input while the student is typing.
       if(action!=="get"||!root.querySelector("form")||!data.enabled||(data.pet&&!root.querySelector(".pet-header"))||(data.pet&&!root.querySelector("input:focus")))render();
-      if(action==="buy"||action==="consume"){const msg=root.querySelector(".pet-shop-feedback");if(msg)msg.textContent=data.error||(action==="buy"?"Gekauft! Dein Extra liegt auf der Ablage.":"Lecker!");message(data.error||"");}
+      if(action.startsWith("test_")){testMessage(action);message(data.error||"");}
+      else if(action==="buy"||action==="consume"){const msg=root.querySelector(".pet-shop-feedback");if(msg)msg.textContent=data.error||(action==="buy"?"Gekauft! Dein Extra liegt auf der Ablage.":"Lecker!");message(data.error||"");}
       else if(data.error)message(data.error);
       else if(action!=="get"){if(action==="rename"){const box=root.querySelector(".pet-rename");if(box)box.open=false;message("Der neue Name wurde gespeichert.");}else message(wasWash?"Dein Elefant ist wieder sauber!":"Gespeichert.");}
     }catch(e){if(gen===generation){if(data?.enabled){render();message("Verbindung unterbrochen. Versuche es gleich erneut.");}else root.hidden=true;}}

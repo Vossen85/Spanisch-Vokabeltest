@@ -14,7 +14,7 @@ Deno.serve(async req=>{
     const {data:auth,error:authError}=await admin.auth.getUser(token);
     if(authError||!auth.user)return reply({error:"Deine Anmeldung ist abgelaufen."},401);
     const body=await req.json().catch(()=>({}));
-    if(!["get","create","rename","water","food","elephant","buy","consume"].includes(body.action))return reply({error:"Ungültige Haustieraktion."},400);
+    if(!["get","create","rename","water","food","elephant","buy","consume","test_add_1","test_add_3","test_add_6","test_add_18","test_sub_1","test_sub_6","test_zero","test_reset","test_decay"].includes(body.action))return reply({error:"Ungültige Haustieraktion."},400);
     // The student ID is always obtained from the validated JWT, never from JSON.
     const {data,error}=await admin.rpc("student_pet_shop_action",{p_user:auth.user.id,p_action:body.action,p_name:typeof body.name==="string"?body.name:null,p_item:typeof body.item==="string"?body.item:null});
     if(error){console.error("student-pet RPC",error.code);return reply({error:"Haustier momentan nicht erreichbar."},503)}
